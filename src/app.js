@@ -23,12 +23,11 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const LS={get(k,d){try{const v=localStorage.getItem("npppl:"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("npppl:"+k,JSON.stringify(v))}catch(e){}}};
 
 // ---- state
-// Gói dữ liệu EDE Input + SaleOut by Segment nhúng lúc build (GitHub Actions); số Admin nạp tay trên máy sẽ ghi đè
+// Gói dữ liệu nguồn (PnL Detail, EDE Input, SaleIn, SaleOut by Segment, TMS) nhúng lúc build từ kho input/vault
 const BUN=(typeof BUNDLE!=="undefined"&&BUNDLE)||{};
-// Số Admin nạp tay trên máy chỉ được dùng khi mới hơn gói dữ liệu trong bản build (số nạp trước đây không có mốc thời gian thì lấy bản build)
-const pickSrc=k=>{const g=LS.get(k,null),b=BUN[k]||null;return g&&g.file&&(!b||(g.ts&&(!BUN.ts||g.ts>BUN.ts)))?g:b};
-const isBuild=k=>!!BUN[k]&&pickSrc(k)===BUN[k];
-// PnL Detail trong gói dữ liệu (hoặc Admin nạp tay trên máy) ghi đè số tháng của NPP trong bản build, không cần DATA_KEY
+// Dữ liệu nguồn chỉ lấy từ bản build (GitHub Actions gộp file upload vào input/), mọi máy thấy cùng một số
+const pickSrc=k=>BUN[k]||null;
+// PnL Detail trong gói dữ liệu ghi đè số tháng của NPP trong bản build, không cần DATA_KEY
 const PNL_SRC=pickSrc("pnl");
 const CUR_PL=(()=>{const d=new Date();let y=d.getFullYear(),m=d.getMonth();m-=1;if(m<0){m+=12;y-=1}return y+"-"+String(m+1).padStart(2,"0")})();
 if(PNL_SRC)for(const id in PNL_SRC.data){const x=PNL_SRC.data[id];let n=NPP.find(z=>z.id===id);
@@ -39,7 +38,7 @@ if(PNL_SRC)for(const id in PNL_SRC.data){const x=PNL_SRC.data[id];let n=NPP.find
   // Tháng mở (chưa chốt) chỉ giữ một tháng ngay sau tháng chốt cuối cùng
   const ks=Object.keys(n.months).filter(k=>!n.months[k].open).sort(),last=ks[ks.length-1];
   if(last)for(const k of Object.keys(n.months))if(n.months[k].open&&k<=last)delete n.months[k]}
-const S={fuelAdj:LS.get("fuelAdj",{}),tmsSum:LS.get("tmsSum",{}),fuel:LS.get("fuel",{}),fuelW:LS.get("fuelW",50),soSum:LS.get("soSum",{}),so:LS.get("so",null)||SO_DEFAULT,gis:pickSrc("gis")||{file:null,prices:{}},soseg:pickSrc("soseg"),sibuy:pickSrc("sibuy"),chan:LS.get("chan",null)||{...DEFAULT_CHAN},prices:LS.get("prices",{})};
+const S={fuelAdj:LS.get("fuelAdj",{}),tmsSum:(BUN.tms&&BUN.tms.sums)||{},fuel:LS.get("fuel",{}),fuelW:LS.get("fuelW",50),soSum:LS.get("soSum",{}),so:LS.get("so",null)||SO_DEFAULT,gis:pickSrc("gis")||{file:null,prices:{}},soseg:pickSrc("soseg"),sibuy:pickSrc("sibuy"),chan:LS.get("chan",null)||{...DEFAULT_CHAN},prices:LS.get("prices",{})};
 
 // ---- benchmarks (closed months only)
 const gsum=(m,g)=>GRPKEYS[g].reduce((a,k)=>a+(m[k]||0),0);
@@ -592,153 +591,27 @@ let xlsxP=null;
 const XLSX_SRC=["xlsx.bundle.js","https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"];
 const loadXlsx=()=>xlsxP||(xlsxP=new Promise((ok,no)=>{const tryAt=i=>{if(i>=XLSX_SRC.length){xlsxP=null;return no(new Error("Không tải được thư viện đọc Excel"))}
   const s=document.createElement("script");s.src=XLSX_SRC[i];s.onload=()=>window.XLSX?ok(window.XLSX):tryAt(i+1);s.onerror=()=>{s.remove();tryAt(i+1)};document.head.appendChild(s)};tryAt(0)}));
-async function readRows(file){if(/\.(txt|tsv)$/i.test(file.name)){return (await file.text()).split(/\r?\n/).map(l=>l.split("\t"))}
-  const X=await loadXlsx(),wb=X.read(await file.arrayBuffer(),{type:"array",dense:true});return X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null})}
-const findHdr=(rows,must)=>rows.findIndex(r=>r&&must.every(k=>r.includes(k)));
-const toDate=v=>{if(v instanceof Date)return v;if(typeof v==="number")return new Date(Math.round((v-25569)*864e5));if(v==null||v==="")return null;const t=String(v).trim();
-  if(/^\d+(\.\d+)?$/.test(t))return new Date(Math.round((+t-25569)*864e5));
-  const m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/);if(m)return new Date(Date.UTC(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0)));
-  const d=new Date(t);return isNaN(d)?null:d};
-const ym=d=>d&&!isNaN(d)?d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0"):null;
-function status(el,cls,msg){el.className="status "+cls;el.innerHTML=msg}
-$("#fileGis").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const st=$("#gisStatus");status(st,"","Đang đọc file…");
-  try{const rows=await readRows(f),h=findHdr(rows,["Discode","Name","Val01"]);if(h<0)throw new Error("Không thấy các cột Discode, Name, Val01");
-    const H=rows[h],ix=k=>H.indexOf(k),iD=ix("Discode"),iN=ix("Name"),i1=ix("Val01"),i2=ix("Val02"),iT=ix("InputDate"),iG=ix("GroupLvl01");
-    const prices={},fuelG={},costs={};let n=0,nf=0,nc=0;const i3=ix("Val03");
-    for(let i=h+1;i<rows.length;i++){const r=rows[i];if(!r||!r[iN])continue;const name=String(r[iN]),m=name.match(/^\s*([A-Z0-9]+)\s+-\s+/);
-      const cg=String(r[iG]||"");
-      if(/^[245]\./.test(cg)&&iT>=0){const ek=edeKey(name);if(ek){const d=toDate(r[iT]),pm=d&&ym(d)?addM(ym(d),-1):null;
-        if(pm){const dis=String(r[iD]),slot=((costs[dis]=costs[dis]||{})[pm]=costs[dis][pm]||{}),t=+d;if(!slot[ek]||slot[ek].t<=t)slot[ek]={v:parseNum(r[i1]),t};nc++}}continue}
-      if(/^3\./.test(cg)&&iT>=0){const ck=gisCostKey(name);if(ck){const d=toDate(r[iT]),pm=d&&ym(d)?addM(ym(d),-1):null;
-        if(pm){const dis=String(r[iD]),slot=((costs[dis]=costs[dis]||{})[pm]=costs[dis][pm]||{}),t=+d;
-          if(!slot[ck.k]||slot[ck.k].t<=t){const v1=parseNum(r[i1]),v2=parseNum(r[i2]),v3=i3>=0&&r[i3]!=null&&r[i3]!==""?parseNum(r[i3]):null;
-            slot[ck.k]=ck.kind==="ops"?{q:v1,v:v2,s:v3,t}:{v:v1,p:v2,t}}
-          nc++}}continue}
-      const fk=/^\s*Transport Petro fees/i.test(name)?"petro":/^\s*Transport fees \(Bike\)/i.test(name)?"bike":null;
-      if(fk){const d=toDate(r[iT]),pm=d&&ym(d)?addM(ym(d),-1):null;if(pm){const q=parseNum(r[i1]),p=parseNum(r[i2]),sh=i3>=0&&r[i3]!=null&&r[i3]!==""?parseNum(r[i3]):100;
-        if(q||p){const slot=((fuelG[String(r[iD])]=fuelG[String(r[iD])]||{})[pm]=fuelG[String(r[iD])][pm]||{});if(!slot[fk]||slot[fk].t<=+d){slot[fk]={q,p,s:sh||100,t:+d};nf++}}}continue}
-      const g=iG>=0?String(r[iG]||""):"";if(!m||!(g.startsWith("1")||/gi[aá]/i.test(g)||!g))continue;
-      if(/ - (Khấu|Chi phí|Thuế|Thu nhập|Tài khoản|Công nợ|Giá trị)/.test(name))continue;
-      const d=toDate(r[iT]),pm=d&&ym(d)?addM(ym(d),-1):null;if(!pm)continue;
-      const dis=String(r[iD]),sku=m[1],ws=parseNum(r[i1]),rt=parseNum(r[i2]);if(!ws&&!rt)continue;
-      const slot=((prices[dis]=prices[dis]||{})[pm]=prices[dis][pm]||{});const t=+d;if(!slot[sku]||slot[sku].t<=t)slot[sku]={ws,rt,t};n++}
-    if(!n&&!nf&&!nc)throw new Error("File không có dòng giá bán (Name dạng “HS - Heineken…”, có Val01/Val02). Hãy export đầy đủ, không giới hạn 1.000 dòng.");
-    const og=S.gis&&S.gis.file?S.gis:null;
-    S.gis=og?{file:joinFiles(og.file,f.name),prices:mergeDM(og.prices,prices),fuel:mergeDM(og.fuel,fuelG),costs:mergeDM(og.costs,costs)}:{file:f.name,prices,fuel:fuelG,costs};
-    S.gis.ts=Date.now();LS.set("gis",S.gis);status(st,"ok",`${og?"Đã nạp tiếp nối":"Đã nạp"} ${fmt(n)} dòng giá của ${Object.keys(prices).length} NPP, ${fmt(nf)} dòng Petro fee (số lít × giá), ${fmt(nc)} dòng chi phí của ${Object.keys(costs).length} NPP.`);refreshAll();
-  }catch(err){status(st,"bad",esc(err.message))}});
-$("#fileTms").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const st=$("#tmsStatus");status(st,"","Đang đọc file…");
-  try{const rows=await readRows(f),h=findHdr(rows,["TenantName","PlanNumber"]);if(h<0)throw new Error("Không thấy cột TenantName, PlanNumber");
-    const H=rows[h],ix=k=>H.indexOf(k),iT=ix("TenantName"),iP=ix("PlanNumber"),iU=ix("username"),iQ=ix("Assigned_Quantity"),iS=ix("Status"),iD=ix("Date")>=0?ix("Date"):ix("DeliverDate"),iK=ix("TMS_Planned_Distance"),iC=ix("TruckCategory"),iDr=ix("DriverName");
-    const code2id=Object.fromEntries(NPP.map(n=>[n.code,n.id])),A={};let n=0;
-    for(let i=h+1;i<rows.length;i++){const r=rows[i];if(!r||!r[iT])continue;if(iS>=0&&/cancel/i.test(String(r[iS]||"")))continue;
-      const dis=code2id[String(r[iT]).trim()],m=ym(toDate(r[iD]));if(!dis||!m)continue;
-      const a=((A[m]=A[m]||{})[dis]=A[m][dis]||{t:new Set,dt:new Set,o:0,q:0,dq:0,km:0,ck:{},dv:{}});
-      const dsa=/DSA/i.test(String(iU>=0?r[iU]||"":"")),q=parseNum(r[iQ]);
-      if(dsa){a.dt.add(r[iP]);a.dq+=q}else{a.t.add(r[iP]);a.o++;a.q+=q;const km=(iK>=0?parseNum(r[iK]):0)/1000,c=iC>=0?String(r[iC]||"Khác"):"Khác";a.km+=km;a.ck[c]=(a.ck[c]||0)+km;if(iDr>=0){const dn=String(r[iDr]||"").trim();if(dn){const dd=toDate(r[iD]);(a.dv[dn]=a.dv[dn]||new Set).add(dd?dd.toISOString().slice(0,10):"")}}}n++}
-    const ms=Object.keys(A).sort();if(!ms.length)throw new Error("Không đọc được dòng nào có ngày và NPP hợp lệ");
-    S.tmsSum=S.tmsSum||{};ms.forEach(m=>{const sum={};for(const d in A[m]){const a=A[m][d];sum[d]={trips:a.t.size,orders:a.o,cases:a.q,km:a.km,dsaTrips:a.dt.size,dsaCases:a.dq,catKm:a.ck,drivers:Object.keys(a.dv).length,driverDays:Object.values(a.dv).reduce((x,s)=>x+s.size,0)}}S.tmsSum[m]=sum});
-    LS.set("tmsSum",S.tmsSum);status(st,"ok",`Đã nạp ${fmt(n)} dòng TMS các tháng ${ms.map(mLbl).join(", ")}.`);refreshAll();
-  }catch(err){status(st,"bad",esc(err.message))}});
-$("#tmsReset").onclick=()=>{S.tmsSum={};LS.set("tmsSum",{});refreshAll()};
-$("#gisReset").onclick=()=>{S.gis=BUN.gis||{file:null,prices:{}};LS.set("gis",null);refreshAll();loadNpp()};
-// SaleOut by Segment: cộng UOM theo Seller_ID × Calendar_Month × ShortCode × Outlet_Segment
-$("#fileSeg").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const st=$("#segStatus");status(st,"","Đang đọc file…");
-  try{const rows=await readRows(f),h=findHdr(rows,["Seller_ID","Outlet_Segment","ShortCode"]);if(h<0)throw new Error("Không thấy các cột Seller_ID, Outlet_Segment, ShortCode");
-    const H=rows[h],ix=k=>H.indexOf(k),iS=ix("Seller_ID"),iO=ix("Outlet_Segment"),iM=ix("Calendar_Month")>=0?ix("Calendar_Month"):ix("FullDelivDateTime_Month"),iK=ix("ShortCode"),iQ=ix("UOM")>=0?ix("UOM"):ix("Quantity"),iT=ix("Sales_Type"),iF=ix("FullDelivDateTime")>=0?ix("FullDelivDateTime"):ix("FullDelivDateTime - Month"),iOD=ix("OrderDate");if(iQ<0)throw new Error("Không thấy cột UOM / Quantity (sản lượng thùng)");
-    if(iF<0&&iM<0)throw new Error("Cần cột Calendar_Month, FullDelivDateTime_Month hoặc FullDelivDateTime");
-    // PnL Detail ghi sản lượng theo tháng giao đủ hàng: file chi tiết đơn có FullDelivDateTime thì lấy tháng giao.
-    // Tháng giao đầu tiên của file thiếu đơn đặt từ tháng trước (vd. đơn T12 giao T1) nên bỏ qua, giữ số cũ.
-    // Ngày dạng số (Excel) tính theo UTC; ngày dạng chữ trình duyệt hiểu theo giờ máy nên lấy tháng theo giờ máy
-    const mOf=v=>{if(v instanceof Date||typeof v==="number"||/^\d+(\.\d+)?$/.test(String(v||"").trim()))return ym(toDate(v));const d=toDate(v);return d&&!isNaN(d)?d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"):null};
-    // Cột "FullDelivDateTime - Month" chỉ có tên tháng: lấy năm theo ngày đặt (tháng giao nhỏ hơn tháng đặt thì sang năm sau)
-    const MNAME=["january","february","march","april","may","june","july","august","september","october","november","december"];
-    const delivM=r=>{const v=r[iF],t=String(v??"").trim().toLowerCase(),k=MNAME.indexOf(t);if(k<0)return mOf(v);const om=iOD>=0?mOf(r[iOD]):null;if(!om)return null;
-      let y=+om.slice(0,4);if(k+1<+om.slice(5,7))y++;return y+"-"+String(k+1).padStart(2,"0")};
-    // File có cả OrderDate và tháng giao: lưu theo tháng đặt × tháng giao, để nạp tháng sau vẫn cộng được đơn đặt tháng trước giao tháng sau
-    const byDeliv=iF>=0&&iOD>=0,data={},od={},ms=new Set();let n=0,cp=0;
-    const add=(o,keys,sku,seg,q)=>{let x=o;for(const k of keys)x=x[k]=x[k]||{};x=x[sku]=x[sku]||{};x[seg]=(x[seg]||0)+q};
-    for(let i=h+1;i<rows.length;i++){const r=rows[i];if(!r||r[iS]==null||r[iK]==null)continue;
-      const dis=String(r[iS]).trim(),sku=String(r[iK]).trim(),seg=String(r[iO]||"(trống)").trim();let q=parseNum(r[iQ]);if(!q)continue;
-      // Dòng âm (CO) giữ nguyên số âm như PnL Detail
-      if(byDeliv){const om=mOf(r[iOD]),dm=delivM(r);if(!om||!dm)continue;add(od,[dis,om,dm],sku,seg,q)}
-      else{let m;if(iF>=0)m=delivM(r);else{const mm=String(r[iM]).replace(/\D/g,"");if(mm.length<6)continue;m=mm.slice(0,4)+"-"+mm.slice(4,6)}if(!m)continue;add(data,[dis,m],sku,seg,q);ms.add(m)}
-      n++}
-    if(!n)throw new Error("File không có dòng sản lượng nào");
-    // Nạp tiếp nối: ghi đè đúng NPP × tháng (tháng đặt với file chi tiết đơn), giữ phần còn lại
-    const old=S.soseg,part=!!old,odAll=mergeDM(old&&old.od,od),dataAll=mergeDM(old&&old.data,data),files=part?joinFiles(old.file,f.name):f.name,note=[];
-    // Tháng giao M đủ số khi đã có đơn đặt của tháng trước M và của chính tháng M (bỏ vài đơn lẻ đặt sớm)
-    for(const dis in od){const o=odAll[dis],vol=k=>Object.values(o[k]).reduce((a,x)=>a+Object.values(x).reduce((b,y)=>b+Object.values(y).reduce((c,z)=>c+z,0),0),0);
-      const ks=Object.keys(o).sort(),v=ks.map(vol),avg=v.reduce((a,b)=>a+b,0)/Math.max(1,ks.length),big=ks.filter((k,i)=>v[i]>=avg*0.05),first=big[0],last=big[big.length-1];
-      const dms=[...new Set(ks.flatMap(k=>Object.keys(o[k])))].filter(m=>m>first&&m<=last).sort();
-      for(const m of dms){const agg={};for(const k of ks)if(o[k][m])for(const sku in o[k][m])for(const sg in o[k][m][sku])add(agg,[],sku,sg,o[k][m][sku][sg]);(dataAll[dis]=dataAll[dis]||{})[m]=agg;ms.add(m)}
-      note.push(`${(NPP.find(z=>z.id===dis)||{}).code||dis}: đơn đặt ${mLbl(first)}–${mLbl(last)}, tháng giao đủ ${dms.length?mLbl(dms[0])+"–"+mLbl(dms[dms.length-1]):"chưa có"}`)}
-    S.soseg={file:files,months:[...new Set([...(part?old.months:[]),...ms])].sort(),data:dataAll,od:odAll};S.soseg.ts=Date.now();LS.set("soseg",S.soseg);
-    status(st,"ok",`Đã nạp ${fmt(n)} dòng của ${Object.keys(byDeliv?od:data).length} NPP${part?" (nạp tiếp nối)":""}.${byDeliv?` Tính theo tháng giao đủ hàng · ${note.join(" · ")}.`:` Các tháng ${[...ms].sort().map(mLbl).join(", ")}.`}`);refreshAll();loadNpp();
-  }catch(err){status(st,"bad",esc(err.message))}});
-// PnL Detail 2026: mỗi dòng Year_Month × DisID, cột theo mẫu báo cáo PnL Detail
-const PNL_COL={vol:"1. Total_Volume",rev:"2. Sales_revenue",cogs:"3. COGS",disc:"4. Discount_for_Whole_Sales",hireWh:"6.1a Hiring Warehouse",depFork:"6.1b Depreciation Forklift",depTruck:"6.2a Depreciation truck/3 wheels",petro:"6.2b Transport Petro fees (truck)",bike:"6.2c Transport fees (Bike)",trOther:"6.2d Transporation other fee",driver:"6.2e Delivery & Driver",whKeeper:"6.3a WH Keeper, FLT driver & Accountant",dsm:"6.3b DSM cost",mgmt:"6.3c Management cost",office:"6.3d Office expenses",otherFee:"6.3e Other fees",mkWs:"6.4a Wholesales",mkRt:"6.4b Retailers",mkOt:"6.4c Others - Total Makert",capInt:"6.5a Interest expenses",capBad:"6.5b Bad debt provision",capOt:"6.5c Others - Capital cost",cdInt:"7.a CD_Interest",cdAmt:"7.b CD_Amount",dip:"7.c DIP_Amount",oiOther:"7.d Other (Increase price/Promotion)",pbt:"8. Profit_Before_Tax",tax:"9. Income Tax (CIT)",pat:"10. Profit_After_Tax",curAcc:"14.a Current account",credit:"14.b Credit for Outlets",inv:"14.c Inventory",cdHold:"14.d CD_hold",deposit:"14.e Cash deposit & DMF",fixed:"14.f Remaing value fixed assets",roi:"15 ROI(%)",opex:"6.Operating Cost"};
-$("#filePnl").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const st=$("#pnlStatus");status(st,"","Đang đọc file…");
-  try{const rows=await readRows(f),h=findHdr(rows,["Year_Month","DisID","TenantName"]);if(h<0)throw new Error("Không thấy các cột Year_Month, DisID, TenantName");
-    const H=rows[h].map(x=>String(x??"").trim()),ix=k=>H.indexOf(k),miss=Object.values(PNL_COL).filter(c=>ix(c)<0);if(miss.length)throw new Error("Thiếu cột: "+miss.join(", "));
-    const data={};let n=0;
-    for(let i=h+1;i<rows.length;i++){const r=rows[i];if(!r||r[ix("DisID")]==null)continue;const d=toDate(r[ix("Year_Month")]),m=d&&!isNaN(d)?ym(new Date(+d+2*864e5)):null;if(!m)continue; // Year_Month là ngày 1, cộng 2 ngày để không lệch tháng do múi giờ
-      const id=String(r[ix("DisID")]).trim(),o={open:false};for(const k in PNL_COL)o[k]=parseNum(r[ix(PNL_COL[k])]);
-      o.depTools=Math.max(0,Math.round(o.opex-[...OPS,...MKS].reduce((a,x)=>a+(x[0]==="depTools"?0:o[x[0]]||0),0)));
-      o.cit=o.pbt>0?Math.round(o.tax/o.pbt*100):20;delete o.opex;delete o.tax;delete o.pbt;
-      const x=data[id]=data[id]||{code:String(r[ix("TenantName")]).trim(),months:{}};x.months[m]=o;n++}
-    if(!n)throw new Error("File không có dòng nào");
-    const op=PNL_SRC,md=op?JSON.parse(JSON.stringify(op.data)):{};for(const id in data){const x=md[id]=md[id]||{code:data[id].code,months:{}};Object.assign(x.months,data[id].months)}
-    LS.set("pnl",{file:op?joinFiles(op.file,f.name):f.name,data:md,ts:Date.now()});status(st,"ok",`${op?"Đã nạp tiếp nối":"Đã nạp"} ${fmt(n)} dòng của ${Object.keys(data).length} NPP. Đang tải lại trang…`);setTimeout(()=>location.reload(),900);
-  }catch(err){status(st,"bad",esc(err.message))}});
-$("#pnlReset").onclick=()=>{LS.set("pnl",null);location.reload()};
-// SaleIn Amount: giá mua chưa VAT theo Distributor_ID × tháng × ShortCode, lấy giá của ngày mua cuối cùng trong tháng (bỏ hàng tặng giá 0)
-$("#fileSi").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const st=$("#siStatus");status(st,"","Đang đọc file…");
-  try{const rows=await readRows(f),h=findHdr(rows,["Distributor_ID","Date_ID","ShortCode","Sales_Volume","Sales_Amount"]);if(h<0)throw new Error("Không thấy các cột Distributor_ID, Date_ID, ShortCode, Sales_Volume, Sales_Amount");
-    const H=rows[h],ix=k=>H.indexOf(k),iD=ix("Distributor_ID"),iT=ix("Date_ID"),iK=ix("ShortCode"),iV=ix("Sales_Volume"),iA=ix("Sales_Amount"),iP=ix("Sales_Unit_Price");
-    const acc={},tot={},tv={},ms=new Set();let n=0;
-    for(let i=h+1;i<rows.length;i++){const r=rows[i];if(!r||r[iD]==null||r[iD]==="")continue;const dt=String(r[iT]).replace(/\D/g,"");if(dt.length<6)continue;
-      const v=parseNum(r[iV]),a=parseNum(r[iA]),up=iP>=0?parseNum(r[iP]):(v?a/v:0),dis=String(r[iD]).trim(),m=dt.slice(0,4)+"-"+dt.slice(4,6);
-      ms.add(m);n++;
-      // Tổng Sales_Amount theo NPP × tháng (mọi dòng, kể cả hàng tặng) để tính Current account
-      (tot[dis]=tot[dis]||{})[m]=(tot[dis][m]||0)+a;
-      // Có VAT theo SKU: H025 (Heineken 0.0) 8%, còn lại 10%
-      (tv[dis]=tv[dis]||{})[m]=(tv[dis][m]||0)+a*(String(r[iK]||"").trim()==="H025"?1.08:1.1);
-      if(r[iK]==null||!v||!(up>0))continue;
-      // Giá mua hiệu lực cuối tháng (ngày mua gần nhất): tháng tăng giá giữa tháng thì giá bán cả tháng theo giá mới
-      const k=dis+"|"+m+"|"+String(r[iK]).trim(),day=+dt.slice(0,8),x=acc[k]=acc[k]||{d:0,a:0,v:0};
-      if(day>x.d){x.d=day;x.a=0;x.v=0}if(day===x.d){x.a+=a;x.v+=v}}
-    if(!n)throw new Error("File không có dòng mua hàng nào");
-    const data={};for(const k in acc){const [d,m,sku]=k.split("|");((data[d]=data[d]||{})[m]=data[d][m]||{})[sku]=Math.round(acc[k].a/acc[k].v)}
-    const ob=S.sibuy;S.sibuy=ob?{file:joinFiles(ob.file,f.name),months:[...new Set([...ob.months,...ms])].sort(),data:mergeDM(ob.data,data),amt:mergeDM(ob.amt,tot),amtVat:mergeDM(ob.amtVat,tv)}:{file:f.name,months:[...ms].sort(),data,amt:tot,amtVat:tv};S.sibuy.ts=Date.now();LS.set("sibuy",S.sibuy);status(st,"ok",`Đã nạp ${fmt(n)} dòng của ${Object.keys(data).length} NPP, các tháng ${S.sibuy.months.map(mLbl).join(", ")}.`);refreshAll();loadNpp();
-  }catch(err){status(st,"bad",esc(err.message))}});
-$("#siReset").onclick=()=>{S.sibuy=BUN.sibuy||null;LS.set("sibuy",null);refreshAll();loadNpp()};
-$("#segReset").onclick=()=>{S.soseg=BUN.soseg||null;LS.set("soseg",null);refreshAll();loadNpp()};
-// Mã hoá gói dữ liệu bằng khoá công khai (RSA-OAEP + AES-GCM); chỉ GitHub Actions có khoá bí mật INBOX_KEY để mở
-$("#packBtn").addEventListener("click",async()=>{const st=$("#packStatus");
-  try{if(!edeCount())throw new Error("Chưa có dữ liệu EDE: nạp file EDE Input PnL trước.");if(!S.soseg)throw new Error("Chưa có dữ liệu SaleOut by Segment: nạp file trước.");
-    if(!PNL_SRC)throw new Error("Chưa có dữ liệu PnL Detail: nạp file PnL Detail trước.");
-    status(st,"","Đang mã hoá…");const at=new Date().toLocaleString("vi-VN"),body=new TextEncoder().encode(JSON.stringify({at,ts:Date.now(),gis:S.gis,soseg:S.soseg,pnl:PNL_SRC,sibuy:S.sibuy}));
-    const ak=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt"]),iv=crypto.getRandomValues(new Uint8Array(12));
-    const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},ak,body));
-    const pub=await crypto.subtle.importKey("jwk",{...INBOX_PUB,ext:true},{name:"RSA-OAEP",hash:"SHA-256"},false,["encrypt"]);
-    const wk=new Uint8Array(await crypto.subtle.encrypt({name:"RSA-OAEP"},pub,await crypto.subtle.exportKey("raw",ak)));
-    const b64=u=>{let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
-    await saveBlob("inbox.sealed",new Blob([JSON.stringify({v:1,at,wk:b64(wk),iv:b64(iv),ct:b64(ct)})],{type:"application/json"}));
-    status(st,"ok",`Đã tạo inbox.sealed (${fmt(ct.length/1024)} KB, đóng gói lúc ${at}). Upload vào thư mục src trên GitHub để cập nhật trang.`);
-  }catch(err){status(st,"bad",esc(err.message))}});
-// Nạp tiếp nối: số mới ghi đè đúng NPP × tháng có trong file, giữ nguyên các tháng/NPP khác
-const mergeDM=(old,neu)=>{const o=old?JSON.parse(JSON.stringify(old)):{};for(const d in neu)for(const m in neu[d])(o[d]=o[d]||{})[m]=neu[d][m];return o};
-const joinFiles=(a,b)=>a?[...new Set(String(a).split(" + ").concat(b))].join(" + "):b;
-const edeCount=()=>Object.keys(S.gis.costs||{}).length;
-function renderSrc(){
-  const sb=S.sibuy;status($("#siStatus"),sb?"ok":"bad",sb?`Đang dùng: <b>${esc(sb.file)}</b>${isBuild("sibuy")?" (bản build)":" (nạp trên máy này)"} · ${Object.keys(sb.data).length} NPP · ${sb.months.map(mLbl).join(", ")}`:"Chưa nạp file SaleIn Amount.");
-  const pn=PNL_SRC;status($("#pnlStatus"),pn?"ok":"",pn?`Đang dùng: <b>${esc(pn.file)}</b>${isBuild("pnl")?" (bản build)":" (nạp trên máy này)"} · ${Object.keys(pn.data).length} NPP · ${[...new Set(Object.values(pn.data).flatMap(x=>Object.keys(x.months)))].sort().map(mLbl).join(", ")}`:"Đang dùng PnL Detail có sẵn trong bản build (data.enc).");
-  const sg=S.soseg;status($("#segStatus"),sg?"ok":"bad",sg?`Đang dùng: <b>${esc(sg.file)}</b>${isBuild("soseg")?" (bản build)":" (nạp trên máy này)"} · ${Object.keys(sg.data).length} NPP · ${sg.months.map(mLbl).join(", ")}`:"Chưa nạp file SaleOut by Segment.");
-  status($("#packStatus"),BUN.at?"ok":"",BUN.at?`Bản build đang dùng gói dữ liệu đóng gói lúc <b>${esc(BUN.at)}</b>.`:"Bản build chưa có gói dữ liệu EDE / SaleOut.");
-  const tm=Object.keys(Object.assign({},TMS_SUM_DEFAULT,S.tmsSum||{})).sort();status($("#tmsStatus"),"ok",`Đã có số chuyến các tháng: ${tm.map(mLbl).join(", ")} (T6–T9 nạp sẵn từ file bạn gửi).`);
-
-  const g=S.gis,nd=Object.keys(g.prices||{}).length,nf=Object.keys(g.fuel||{}).length;status($("#gisStatus"),nd||nf?"ok":"bad",nd||nf?`Đang dùng: <b>${esc(g.file)}</b>${isBuild("gis")?" (bản build)":" (nạp trên máy này)"} · giá bán của ${nd} NPP · chi phí EDE của ${Object.keys(g.costs||{}).length} NPP`:"Chưa nạp file GIS có dòng giá. Hãy nạp file .xlsx gốc (giá dạng text vẫn đọc được).")}
+function status(el,cls,msg){if(el){el.className="status "+cls;el.innerHTML=msg}}
+// ---- Dữ liệu nguồn: chỉ hiển thị trạng thái. File được upload vào thư mục input/ trên GitHub, GitHub Actions tự đọc và gộp vào kho mã hoá
+const REPO_URL="https://github.com/nppzone2/PnL-Tool";
+{const u=$("#srcUpload"),a=$("#srcActions");if(u)u.href=REPO_URL+"/upload/main/input";if(a)a.href=REPO_URL+"/actions"}
+const uniqMs=a=>[...new Set(a)].sort();
+const dmMonths=o=>uniqMs(Object.values(o||{}).flatMap(x=>Object.keys(x||{})));
+function msRange(ms){if(!ms.length)return "–";const y=[...new Set(ms.map(m=>m.slice(0,4)))];
+  // Liệt kê gọn: T1–T11/2026 nếu liên tục, ngược lại liệt kê từng tháng
+  const cont=ms.every((m,i)=>!i||addM(ms[i-1],1)===m);return cont&&ms.length>2?`${mLbl(ms[0]).replace(/\/\d+$/,y.length>1?"/"+ms[0].slice(0,4):"")}–${mLbl(ms[ms.length-1])}`:ms.map(mLbl).join(", ")}
+function srcRows(){const g=S.gis||{},sb=S.sibuy,sg=S.soseg,pn=PNL_SRC,tm=Object.keys(Object.assign({},TMS_SUM_DEFAULT,S.tmsSum||{})).sort();
+  return [
+    ["PnL Detail","Số chốt từng tháng: sản lượng, doanh thu, chi phí, ROI",pn,pn?uniqMs(Object.values(pn.data).flatMap(x=>Object.keys(x.months))):[],pn?Object.keys(pn.data).length:0,"Mỗi tháng"],
+    ["EDE Input PnL","Giá bán Sdis / On-Off, chi phí, vốn theo form GIS",g.file?g:null,uniqMs([...dmMonths(g.prices),...dmMonths(g.costs),...dmMonths(g.fuel)]),Object.keys(Object.assign({},g.prices,g.costs)).length,"Mỗi tháng"],
+    ["SaleIn Amount","Giá mua theo SKU, Current account",sb,sb?sb.months:[],sb?Object.keys(sb.data).length:0,"Mỗi tháng"],
+    ["SaleOut by Segment","Tách sản lượng SDIS / OFF / ON",sg,sg?sg.months:[],sg?Object.keys(sg.data).length:0,"Mỗi tháng, sau khi tháng kết thúc"],
+    ["TMS Order Detail","Số chuyến, km, tài xế để tính Petro fee",BUN.tms||null,tm,tm.length?Object.keys(tmsSum(tm[tm.length-1])||{}).length:0,"Mỗi tháng"]]}
+function renderSrc(){const el=$("#srcStatus");if(!el)return;const rows=srcRows();
+  $("#srcAt").innerHTML=BUN.at?`Cập nhật gần nhất: <b>${esc(BUN.at)}</b>`:"Chưa có dữ liệu nguồn trong bản build";
+  el.innerHTML=`<thead><tr><th>Nguồn</th><th class="hm">Dùng cho</th><th>Tháng đã có</th><th class="num">Số NPP</th><th class="hm">Nạp khi nào</th></tr></thead><tbody>${rows.map(([n,u,o,ms,k,w])=>{const miss=!ms.includes(CUR_PL);
+    return `<tr><td><b>${n}</b></td><td class="muted hm">${u}</td><td>${o||ms.length?esc(msRange(ms)):'<span class="bad">Chưa có</span>'}${miss?` <span class="pill warn" title="Chưa có số tháng làm P&amp;L">thiếu ${mLbl(CUR_PL)}</span>`:' <span class="pill ok">đủ</span>'}</td><td class="num">${k||"–"}</td><td class="muted hm">${w}</td></tr>`}).join("")}</tbody>`;
+  const lg=BUN.log||[];$("#srcLog").innerHTML=lg.length?`<thead><tr><th>Thời gian</th><th>File</th><th class="hm">Loại</th><th>Tháng</th></tr></thead><tbody>${lg.slice(0,15).map(x=>`<tr><td class="muted">${esc(x.at||"")}</td><td>${esc(x.file||"")}</td><td class="hm">${esc(x.type||"")}</td><td>${esc((x.months||[]).map(mLbl).join(", "))}</td></tr>`).join("")}</tbody>`:'<tbody><tr><td class="muted">Chưa có lượt upload nào qua thư mục input/.</td></tr></tbody>'}
 
 // ---- Export Excel
 let DL=null;
@@ -994,7 +867,7 @@ const pm=rows.find(x=>x.k!==m)||null;return `<p class="hint">${[line(cur9),line(
     <tr><td class="l"><b>Chênh lệch</b></td><td colspan="5"></td>${dCell(dM,rM)}<td></td></tr>
   </tbody></table></div>`;
 }
-document.addEventListener("change",e=>{const el=e.target;if(!el.closest||!el.closest("#tab-verify"))return;
+document.addEventListener("change",e=>{const el=e.target;if(!el.closest||!el.closest("#verifyBox"))return;
   if(el.dataset.ov){const k=okey();S.fin[k]=S.fin[k]||{};S.fin[k].ops=S.fin[k].ops||{};const v=el.value.trim()===""?null:parse(el.value);if(v==null)delete S.fin[k].ops[el.dataset.ov];else S.fin[k].ops[el.dataset.ov]=v;LS.set("fin",S.fin);refreshDerived();return}
   if(el.dataset.fin){const k=okey();S.fin[k]=S.fin[k]||{};const v=el.value.trim()===""?null:parse(el.value);if(v==null)delete S.fin[k][el.dataset.fin];else S.fin[k][el.dataset.fin]=v;LS.set("fin",S.fin);refreshDerived();return}
   if(el.dataset.fadj){S.fuelAdj=S.fuelAdj||{};const ak=cur().id+"|"+el.dataset.fadj,v=parse(el.value);if(v)S.fuelAdj[ak]=v;else delete S.fuelAdj[ak];LS.set("fuelAdj",S.fuelAdj);renderVerify();refreshDerived();saveVerify();return}
@@ -1006,16 +879,9 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.closest||!el.clo
 const finPrice=(sku,f)=>(((FIN("prices")||{})[sku])||{})[f]??null;
 
 // ---- P&L checklist
-// Admin: các file nạp tay được lưu riêng trên từng trình duyệt (không đồng bộ lên máy chủ), hiển thị để so sánh giữa các máy
-function dataSrcLine(){
-  const so=S.so||{},gis=S.gis||{},ms=Object.keys(S.tmsSum||{}).sort(),ch=Object.keys(S.chan||{}).length;
-  const parts=[
-    `SO: ${so.file?esc(so.file)+" · "+mLbl(so.month):"mặc định"}`,
-    `TMS: ${ms.length?ms.map(mLbl).join(", "):"chưa nạp"}`,
-    `GIS: ${gis.file?esc(gis.file):"chưa nạp"}`,
-    `SaleIn: ${S.sibuy&&S.sibuy.file?esc(S.sibuy.file):"chưa nạp"}`,
-    `Kênh: ${ch} loại`];
-  return `<div class="stamp">Dữ liệu nạp tay trên máy này (không đồng bộ) · ${parts.join(" · ")}</div>`}
+// Admin: dòng nhắc nguồn dữ liệu đang dùng trong bản build
+function dataSrcLine(){const miss=srcRows().filter(r=>!r[3].includes(CUR_PL)).map(r=>r[0]);
+  return `<div class="stamp">Dữ liệu nguồn ${BUN.at?"cập nhật lúc "+esc(BUN.at):"chưa có"}${miss.length?` · thiếu ${mLbl(CUR_PL)}: ${miss.join(", ")}`:""} · xem tab Dữ liệu &amp; cài đặt</div>`}
 function checklist(){if(!isOpen())return "";const so=soRevenue(),miss=opsMissing(),items=[];
   const pc=so.V?so.src.input/so.V*100:0;
   items.push([pc>=95?"ok":"warn",`Giá bán: đã collect ${fmt(pc,0)}% sản lượng SO`]);

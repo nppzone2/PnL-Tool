@@ -1,27 +1,54 @@
 name: Deploy P&L Tool
 
+# Chạy khi upload file nguồn vào input/, khi sửa code, hoặc bấm "Run workflow" trong tab Actions.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      alert: ${{ steps.nap.outputs.alert }}
+      alert_msg: ${{ steps.nap.outputs.alert_msg }}
+    env:
+      TZ: Asia/Ho_Chi_Minh
     steps:
       - uses: actions/checkout@v4
+
+      # Lấy bản mới nhất (kho dữ liệu có thể vừa được lần chạy trước cập nhật)
+      - name: Đồng bộ bản mới nhất
+        run: git pull --ff-only origin main || true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Đọc file mới trong input/
+        run: |
+          pip install -q openpyxl
+          python scripts/read_xlsx.py
+
+      - name: Gộp vào kho dữ liệu mã hoá
+        id: nap
+        run: node scripts/ingest.mjs
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+
       - name: Build (mã hoá dữ liệu + phân quyền)
         run: node scripts/build.mjs
         env:
@@ -31,12 +58,29 @@ jobs:
           API_URL: ${{ secrets.API_URL }}
           INBOX_KEY: ${{ secrets.INBOX_KEY }}
           ADMIN_USER: ${{ vars.ADMIN_USER }}
+
       - name: Đóng gói thư viện Excel cùng trang (không phụ thuộc CDN)
         run: curl -fsSL https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js -o dist/xlsx.bundle.js
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+      # Dữ liệu đã nằm trong kho mã hoá input/vault/bundle.enc -> xoá file gốc khỏi input/
+      - name: Lưu kho mã hoá, xoá file gốc
+        run: |
+          git config user.name "PnL Tool Bot"
+          git config user.email "actions@github.com"
+          git add -A input/vault
+          for f in input/*; do
+            case "$f" in input/vault|input/.gitkeep) ;; *) git rm -rq --ignore-unmatch -- "$f" ;; esac
+          done
+          if ! git diff --cached --quiet; then
+            git commit -m "Cập nhật kho dữ liệu mã hoá [skip ci]"
+            git pull --rebase -q origin main
+            git push
+          fi
 
   deploy:
     needs: build
@@ -47,3 +91,17 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Upload sai file nguồn -> lượt chạy báo đỏ, GitHub gửi email cho người upload
+  canh-bao:
+    needs: [build, deploy]
+    if: needs.build.outputs.alert == '1'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cảnh báo dữ liệu nguồn
+        env:
+          MSG: ${{ needs.build.outputs.alert_msg }}
+        run: |
+          echo "::error title=Dữ liệu nguồn cần kiểm tra::$MSG"
+          echo "Xem chi tiết ở mục Summary của lượt chạy này. File hợp lệ khác vẫn đã được cập nhật."
+          exit 1

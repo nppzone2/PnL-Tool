@@ -188,16 +188,14 @@ details.autosec[hidden]{display:none!important}
     <button role="tab" data-tab="price" aria-selected="false">Giá bán</button>
     <button role="tab" data-tab="ops" aria-selected="false">Chi phí vận hành</button>
     <button role="tab" data-tab="dep" aria-selected="false">Khấu hao</button>
-    <button role="tab" data-tab="sub" aria-selected="false">Ghi nhận HT<span class="cnt" id="subCnt" hidden></span></button>
-    <button role="tab" data-tab="recon" aria-selected="false">Đối chiếu CPVH</button>
-    <button role="tab" data-tab="verify" aria-selected="false">Verify data<span class="cnt" id="cmpCnt" hidden></span></button>
-    <button role="tab" data-tab="gis" aria-selected="false">GIS Input</button>
-    <button role="tab" data-tab="chan" aria-selected="false">Channel<span class="cnt" id="chanCnt" hidden></span></button>
-    <button role="tab" data-tab="src" aria-selected="false">Dữ liệu nguồn</button>
+    <button role="tab" data-tab="sub" aria-selected="false" class="adm">Bài nộp NPP<span class="cnt" id="subCnt" hidden></span></button>
+    <button role="tab" data-tab="verify" aria-selected="false" class="adm">Chốt số &amp; GIS<span class="cnt" id="cmpCnt" hidden></span></button>
+    <button role="tab" data-tab="src" aria-selected="false" class="adm">Dữ liệu &amp; cài đặt<span class="cnt" id="chanCnt" hidden></span></button>
   </nav>
 
   <!-- P&L -->
   <section class="tabpane" id="tab-pl">
+  <p class="intro">Kết quả kinh doanh của NPP trong tháng. Bên trái là số đầu vào, bên phải là PAT, ROI và gợi ý. Thứ tự làm: P&amp;L → Giá bán → Chi phí vận hành → Hoàn tất.</p>
   <div class="grid" style="margin-top:0">
     <form id="f" autocomplete="off">
       <details class="sec" open>
@@ -257,6 +255,7 @@ details.autosec[hidden]{display:none!important}
 
   <!-- Giá bán -->
   <section class="tabpane" id="tab-price" hidden>
+    <p class="intro">Nhập giá bán từng SKU theo kênh SDIS, OFF, ON. Ô để trống tự dùng giá tham chiếu tháng trước.</p>
     <div class="card">
       <h2>Giá bán</h2>
       <div class="fin-kpi" id="priceKpi"></div>
@@ -295,15 +294,14 @@ details.autosec[hidden]{display:none!important}
   </section>
 
   <section class="tabpane" id="tab-sub" hidden>
+    <p class="intro">Theo dõi bài NPP đã gửi và so số NPP nhập với số P&amp;L để phát hiện chênh lệch trước khi chốt.</p>
     <div class="card">
-      <h2>Ghi nhận HT</h2>
+      <h2>Bài NPP đã gửi</h2>
       <p class="lead">Số liệu NPP gửi khi bấm Hoàn tất. Bài mới được tự nạp vào tool; bấm <b>Xem</b> để mở P&amp;L.</p>
       <div class="toolbar"><label class="muted" for="subMon">Tháng</label><select id="subMon"></select><label class="muted" for="subZone">Khu vực</label><select id="subZone"></select><button type="button" id="subRefresh">Làm mới</button><button type="button" id="subXlsx">⤓ Tải Excel</button><span class="muted" id="subMsg"></span></div>
       <div class="scroll"><table class="dt" id="subT"></table></div>
     </div>
-  </section>
-
-  <section class="tabpane" id="tab-recon" hidden>
+  
     <div class="card">
       <h2>Đối chiếu chi phí vận hành</h2>
       <p class="lead">So sánh số NPP đã nhập (sau share) với số P&amp;L hiện tại theo từng tháng. Dòng vượt ngưỡng được tô đỏ; bấm <b>Tải Excel</b> để lưu lại.</p>
@@ -321,17 +319,13 @@ details.autosec[hidden]{display:none!important}
     </div>
   </section>
 
-  <section class="tabpane" id="tab-gis" hidden>
-    <div class="card">
-      <h2>GIS Input · bảng tham chiếu để nhập hệ thống</h2>
-      <p class="lead">Bố cục giống form GIS, lấy theo số đã chốt ở tab Verify data. Mục 1: Wholesale và Retail theo cột Giá bán ở tab Verify data. Mục 2 đến 5 theo tab Chi phí vận hành, số Final ở Verify và các mục còn lại của tab P&amp;L. Cột % share ở mục 3 nhập trực tiếp tại đây, P&amp;L tự tính lại theo % share.</p>
-      <div class="toolbar"><button type="button" id="copyGis">Copy toàn bộ (dán vào Excel)</button><button type="button" id="gisHideMiss">Ẩn dòng chưa có giá</button><span class="muted" id="copyMsg"></span><span class="muted" id="gisMiss"></span></div>
-      <div class="scroll"><table class="dt" id="gisT"></table></div>
-    </div>
-  </section>
+  
+
+  
 
   <!-- Chi phí vận hành -->
   <section class="tabpane" id="tab-ops" hidden>
+    <p class="intro">Nhập chi phí vận hành của tháng và so với tháng trước. Kiểm tra xong, bấm <b>Hoàn tất</b> để gửi số về hệ thống.</p>
     <div class="card">
       <h2>Chi phí vận hành</h2>
       <div id="opsOut" style="margin-top:12px"></div>
@@ -342,6 +336,8 @@ details.autosec[hidden]{display:none!important}
 
   <!-- Verify -->
   <section class="tabpane" id="tab-verify" hidden>
+    <p class="intro">Chốt số cuối cho từng NPP theo 5 bước: giá bán, xăng dầu, nhân sự giao hàng, nhân sự quản lý, rồi lấy bảng GIS Input để nhập hệ thống.</p>
+    <div id="verifyBox">
     <div class="card">
       <h2>1 · Giá bán</h2>
       <p class="lead" id="cmpLead"></p>
@@ -364,10 +360,41 @@ details.autosec[hidden]{display:none!important}
       <p class="lead">Số người, lương, phụ cấp, thưởng có thể sửa; tổng và sau share tự tính. Ô trống dùng số NPP nhập.</p>
       <div id="vMgmt" style="margin-top:10px"></div>
     </div>
+    </div>
+    <div class="card">
+      <h2>5 · GIS Input · bảng để nhập hệ thống</h2>
+      <p class="lead">Bố cục giống form GIS, lấy theo số đã chốt ở tab Verify data. Mục 1: Wholesale và Retail theo cột Giá bán ở tab Verify data. Mục 2 đến 5 theo tab Chi phí vận hành, số Final ở Verify và các mục còn lại của tab P&amp;L. Cột % share ở mục 3 nhập trực tiếp tại đây, P&amp;L tự tính lại theo % share.</p>
+      <div class="toolbar"><button type="button" id="copyGis">Copy toàn bộ (dán vào Excel)</button><button type="button" id="gisHideMiss">Ẩn dòng chưa có giá</button><span class="muted" id="copyMsg"></span><span class="muted" id="gisMiss"></span></div>
+      <div class="scroll"><table class="dt" id="gisT"></table></div>
+    </div>
   </section>
 
   <!-- Channel -->
-  <section class="tabpane" id="tab-chan" hidden>
+  
+
+  <!-- Dữ liệu & cài đặt -->
+  <section class="tabpane" id="tab-src" hidden>
+    <p class="intro">Dữ liệu nguồn được cập nhật qua GitHub, mọi máy và mọi NPP thấy cùng một số. Tab này cho biết đang có những tháng nào và cách nạp tháng mới.</p>
+    <div class="card">
+      <div class="card-head"><h2>Dữ liệu đang dùng</h2><span class="muted" id="srcAt"></span></div>
+      <div class="scroll"><table class="dt" id="srcStatus"></table></div>
+    </div>
+    <div class="two">
+      <div class="card">
+        <h2>Nạp dữ liệu tháng mới</h2>
+        <ol class="steps">
+          <li>Export 5 file của tháng vừa chốt: <b>PnL Detail</b>, <b>EDE Input PnL</b>, <b>SaleIn Amount</b>, <b>SaleOut by Segment</b> (theo tháng giao), <b>TMS Order Detail</b>. Không cần đổi tên file.</li>
+          <li>Mở thư mục <b>input</b> trên GitHub → <b>Add file → Upload files</b>, kéo thả cả 5 file → <b>Commit changes</b>.</li>
+          <li>Đợi 2–3 phút. Tab <b>Actions</b> hiện dấu ✓ xanh là trang đã cập nhật cho cả Admin và NPP.</li>
+        </ol>
+        <div class="toolbar"><a class="btn primary" id="srcUpload" target="_blank" rel="noopener">Mở thư mục upload trên GitHub</a><a class="btn" id="srcActions" target="_blank" rel="noopener">Xem tiến trình</a></div>
+        <p class="hint">Mỗi file chỉ ghi đè đúng NPP × tháng có trong file, các tháng khác giữ nguyên. File sai loại bị bỏ qua và GitHub gửi email báo. File gốc được xoá sau khi gộp, số liệu chỉ lưu dạng mã hoá.</p>
+      </div>
+      <div class="card">
+        <h2>Lịch sử cập nhật</h2>
+        <div class="scroll"><table class="dt" id="srcLog"></table></div>
+      </div>
+    </div>
     <div class="card">
       <h2>Channel theo Outlet type</h2>
       <p class="lead">Bảng này quyết định outlet nào tính vào kênh SDIS, OFF hay ON trong tab Giá bán. Đổi kênh ở cột Channel, tool tính lại ngay.</p>
@@ -379,51 +406,8 @@ details.autosec[hidden]{display:none!important}
       </div>
       <div class="scroll"><table class="dt" id="chanT"></table></div>
     </div>
-  </section>
-
-  <!-- Sources -->
-  <section class="tabpane" id="tab-src" hidden>
-    <div class="three">
-      <div class="card">
-        <h2>File EDE Input PnL</h2>
-        <p class="lead">Export đầy đủ cả năm (PnL GIS Input). Giá bán: Val01 = Sdis, Val02 = On-Off. Chi phí (nhóm 3): Val01 = Qty, Val02 = VND tổng, Val03 = % share. Vốn, thuế, thu nhập khác (nhóm 2, 4, 5): Val01. Lần nhập trong tháng M là số P&amp;L tháng M-1.</p>
-        <div class="drop" style="margin-top:12px"><input type="file" id="fileGis" accept=".xlsx,.xls,.csv,.txt"><div class="status" id="gisStatus"></div></div>
-        <div class="toolbar"><button type="button" id="gisReset">Xoá giá GIS đã nạp</button></div>
-      </div>
-      <div class="card">
-        <h2>File PnL Detail</h2>
-        <p class="lead">Export PnL Detail cả năm (Year_Month, DisID, TenantName và các cột 1–21). Ghi đè số tháng đã chốt trong bản build; đóng gói cùng EDE để NPP cũng thấy, không cần DATA_KEY.</p>
-        <div class="drop" style="margin-top:12px"><input type="file" id="filePnl" accept=".xlsx,.xls,.csv,.txt"><div class="status" id="pnlStatus"></div></div>
-        <div class="toolbar"><button type="button" id="pnlReset">Dùng lại số trong bản build</button></div>
-      </div>
-      <div class="card">
-        <h2>File SaleIn Amount</h2>
-        <p class="lead">Export nhiều tháng: Distributor_ID, Date_ID, ShortCode, Sales_Volume, Sales_Unit_Price, Sales_Amount. Giá mua hiệu lực cuối tháng theo SKU (cộng VAT 10%, H025 8%; tháng tăng giá giữa tháng lấy giá mới) dùng dựng giá OFF/ON và tính Current account (tổng Sales_Amount theo NPP × tháng) cho thẻ P&amp;L. Từ T10 chỉ cần nạp đúng tháng cần làm P&amp;L.</p>
-        <div class="drop" style="margin-top:12px"><input type="file" id="fileSi" accept=".xlsx,.xls,.csv,.txt"><div class="status" id="siStatus"></div></div>
-        <div class="toolbar"><button type="button" id="siReset">Dùng lại số trong bản build</button></div>
-      </div>
-      <div class="card">
-        <h2>File SaleOut by Segment</h2>
-        <p class="lead">Nên dùng: Seller_ID, Outlet_Segment, Sales_Type, <b>FullDelivDateTime_Month</b> (tháng giao đủ hàng, dạng 202601), ShortCode, Quantity — khớp đúng sản lượng PnL Detail. Vẫn đọc được bản cũ theo Calendar_Month (UOM); hoặc file chi tiết SO theo outlet (cột Quantity, Sales_Type); file chi tiết đơn hàng có cột FullDelivDateTime sẽ tính theo tháng giao đủ hàng, đúng cách PnL Detail ghi sản lượng (nên export ngày đặt từ tháng trước tháng cần lấy). File chỉ có vài NPP sẽ ghi đè đúng các NPP đó. Dòng âm (CO) giữ nguyên số âm như PnL Detail. Dùng tách sản lượng SDIS / On-Off cho mục 1 thẻ P&amp;L, thay cho file SO theo ngày giao ở các tháng có trong file.</p>
-        <div class="drop" style="margin-top:12px"><input type="file" id="fileSeg" accept=".xlsx,.xls,.csv,.txt"><div class="status" id="segStatus"></div></div>
-        <div class="toolbar"><button type="button" id="segReset">Dùng lại số trong bản build</button></div>
-      </div>
-      <div class="card">
-        <h2>Đóng gói dữ liệu cho NPP</h2>
-        <p class="lead">Sau khi nạp file PnL Detail, EDE, SaleOut và SaleIn, bấm nút để tải file <b>inbox.sealed</b> (đã mã hoá). Vào GitHub repo, mở thư mục <b>src</b> → Add file → Upload files, chọn file này rồi Commit. GitHub Actions tự giải mã và cập nhật trang cho cả NPP.</p>
-        <p class="hint">Nạp tiếp nối: mỗi file mới chỉ ghi đè đúng NPP × tháng có trong file, các tháng đã có được giữ nguyên. Ví dụ thêm tháng 11: nạp PnL Detail, EDE, SaleIn của tháng 11 và file SaleOut by Segment theo tháng giao của tháng 11 (xuất sau khi tháng 11 đã kết thúc) rồi đóng gói lại. Muốn làm lại từ đầu thì bấm "Dùng lại số trong bản build" ở từng ô.</p>
-        <div class="toolbar" style="margin-top:12px"><button type="button" class="primary" id="packBtn">Đóng gói &amp; tải inbox.sealed</button></div>
-        <div class="status" id="packStatus"></div>
-      </div>
-      <div class="card">
-        <h2>File TMS Order Detail</h2>
-        <p class="lead">Dùng tính Petro fee xe tải: số chuyến (PlanNumber), số thùng (Assigned_Quantity), km kế hoạch và loại xe. Chuyến có username chứa DSA không tính xăng dầu. File có thể chứa nhiều tháng.</p>
-        <div class="drop" style="margin-top:12px"><input type="file" id="fileTms" accept=".xlsx,.xls,.csv,.txt"><div class="status" id="tmsStatus"></div></div>
-        <div class="toolbar"><button type="button" id="tmsReset">Xoá file TMS đã nạp thêm</button></div>
-      </div>
-    </div>
-    <div class="card">
-      <h2>Quy tắc tính</h2>
+    <details class="card rules-box">
+      <summary><h2>Quy tắc tính</h2></summary>
       <ul class="rules">
         <li>Tháng P&amp;L của một lần nhập GIS = tháng của InputDate trừ 1 (ví dụ nhập 16/09 là số của tháng 8). Đã đối chiếu khớp với PnL Detail.</li>
         <li>Thẻ P&amp;L tháng đã chốt có EDE: sản lượng tổng theo PnL Detail; SDIS (Outlet_Segment Sub Distributor) × giá Val01; On-Off = phần còn lại; giá OFF/ON từng SKU = giá mua tháng (SaleIn, có VAT) + biên T9 (giá NPP nhập trên web − giá mua T9), cộng/trừ đều để khớp doanh thu PnL Detail; OFF làm tròn 500 đ, ON làm tròn 1.000 đ; phần lệch còn lại cộng/trừ vào giá ON. Chi phí = VND × % share, thuê kho = m² × đơn giá × % share. Market investment, Capital cost = Val01 × Val02%. Current account, Credit for Outlets = Val01. Remaining value hiển thị Val01, tính P&amp;L = Val01 × (% share khấu hao xe tải + xe nâng + thiết bị VP) ÷ 3. CD, DIP, Other income, Inventory, CD hold, Cash deposit lấy PnL Detail.</li>
@@ -436,6 +420,6 @@ details.autosec[hidden]{display:none!important}
         <li>Current account = Tổng Sales_Amount của NPP trong tháng ở file SaleIn Amount (có VAT theo SKU) ÷ số ngày làm việc của tháng (trừ Chủ nhật) × 1,5 ngày dự phòng (số tiền dự phòng để mua hàng tương đương 1,5 ngày). Sales_Amount trong file SaleIn là giá chưa VAT, có thể bật cộng VAT 10%.</li>
         <li>Credit for Outlets = Sản lượng × giá bán BQ ÷ số ngày trong tháng × số ngày công nợ. Số ngày công nợ mặc định là bình quân 3 tháng gần nhất của từng NPP.</li>
       </ul>
-    </div>
+    </details>
   </section>
 </div>

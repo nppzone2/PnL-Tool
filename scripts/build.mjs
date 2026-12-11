@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { webcrypto as crypto } from "node:crypto";
 import { sha256Hex } from "./lib.mjs";
+import { loadBundle } from "./vault.mjs";
 
 const ITER = 310000;
 const need = (k) => {
@@ -31,8 +32,9 @@ try {
   data = dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(sealedData.iv) }, k, unb64(sealedData.ct)));
 } catch { console.error("DATA_KEY không đúng: không giải mã được src/data.enc"); process.exit(1); }
 
-const [style, body, app, shell] = await Promise.all(
-  ["src/style.html", "src/body.html", "src/app.js", "src/shell.html"].map((f) => readFile(f, "utf8")));
+const [style, body, parsers, appMain, shell] = await Promise.all(
+  ["src/style.html", "src/body.html", "src/parsers.js", "src/app.js", "src/shell.html"].map((f) => readFile(f, "utf8")));
+const app = parsers + "\n" + appMain;
 
 // 1b. Sổ TSCĐ để tính khấu hao (src/fa.enc, mã hoá bằng cùng DATA_KEY); chưa có thì để rỗng
 let faJson = "[]";
@@ -42,22 +44,15 @@ if (existsSync("src/fa.enc")) {
   faJson = dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(fs.iv) }, kf, unb64(fs.ct)));
 }
 
-// 1c. Gói dữ liệu EDE Input + SaleOut by Segment (src/inbox.sealed), do Admin đóng gói trên web bằng khoá công khai.
-// GitHub Actions giải mã bằng secret INBOX_KEY (khoá bí mật RSA) rồi nhúng vào trang đã mã hoá, nên NPP cũng thấy số EDE.
+// 1c. Kho dữ liệu nguồn (input/vault/bundle.enc: PnL Detail, EDE Input, SaleIn, SaleOut by Segment, TMS), do GitHub Actions
+// gộp từ file upload vào input/. Chưa có kho thì dùng src/inbox.sealed. Giải mã bằng secret INBOX_KEY rồi nhúng vào trang đã mã hoá.
 let bundleJson = "null";
-if (existsSync("src/inbox.sealed")) {
-  const IK = process.env.INBOX_KEY;
-  if (!IK) console.warn("Cảnh báo: có src/inbox.sealed nhưng thiếu secret INBOX_KEY, bản build chưa có dữ liệu EDE.");
-  else {
-    try {
-      const sb = JSON.parse(await readFile("src/inbox.sealed", "utf8"));
-      const pk = await crypto.subtle.importKey("pkcs8", unb64(IK.trim()), { name: "RSA-OAEP", hash: "SHA-256" }, false, ["decrypt"]);
-      const raw = new Uint8Array(await crypto.subtle.decrypt({ name: "RSA-OAEP" }, pk, unb64(sb.wk)));
-      const txt = dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(sb.iv) }, await aesKey(raw, ["decrypt"]), unb64(sb.ct)));
-      JSON.parse(txt); bundleJson = txt;
-      console.log(`Đã nhúng gói dữ liệu EDE/SaleOut (đóng gói lúc ${sb.at || "?"}).`);
-    } catch (e) { console.error("INBOX_KEY không giải mã được src/inbox.sealed: " + e.message); process.exit(1); }
-  }
+if (!process.env.INBOX_KEY) console.warn("Cảnh báo: thiếu secret INBOX_KEY, bản build chưa có dữ liệu EDE / SaleOut.");
+else {
+  try {
+    const { bundle, from } = await loadBundle(process.env.INBOX_KEY);
+    if (from !== "empty") { bundleJson = JSON.stringify(bundle); console.log(`Đã nhúng dữ liệu nguồn (${from === "vault" ? "kho input/vault" : "src/inbox.sealed"}, cập nhật lúc ${bundle.at || "?"}).`); }
+  } catch (e) { console.error("INBOX_KEY không giải mã được kho dữ liệu: " + e.message); process.exit(1); }
 }
 
 // 1d. Giá mẫu T9 (giá NPP nhập tháng 9, src/t9.sealed) mã hoá cùng cách với inbox.sealed

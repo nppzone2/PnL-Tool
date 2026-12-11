@@ -120,4 +120,16 @@ table.pl tr.ind td:first-child{padding-left:14px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.flash{animation:none}}
 .grid>*{min-width:0}
 input.v.ede{color:#1B6B3A;font-style:italic}
+
+/* Gọn tab: lời mở đầu, các bước nạp dữ liệu, bảng trạng thái nguồn */
+.intro{margin:0 0 12px;padding:10px 14px;border-left:3px solid var(--green);background:var(--surface);border-radius:0 10px 10px 0;color:var(--muted);font-size:13.5px}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.steps{margin:8px 0 12px;padding-left:20px}.steps li{margin:6px 0}
+a.btn{display:inline-flex;align-items:center;font:inherit;font-weight:700;font-size:13px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);text-decoration:none}
+a.btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+#srcStatus td,#srcLog td{vertical-align:top}
+#srcStatus th,#srcStatus td,#srcLog th,#srcLog td{text-align:left}#srcStatus .num{text-align:right}
+#tab-src .two{margin-top:14px}@media (max-width:760px){#srcStatus .hm,#srcLog .hm{display:none}}#tab-src .two>.card{margin-top:0;min-width:0}#srcStatus .bad{color:var(--red);font-weight:700}
+details.rules-box>summary{cursor:pointer;list-style:none}details.rules-box>summary::-webkit-details-marker{display:none}
+details.rules-box>summary h2{display:inline}details.rules-box>summary::after{content:" ▾";color:var(--muted)}
 </style>
