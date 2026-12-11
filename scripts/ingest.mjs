@@ -14,7 +14,10 @@ if (!IK) { console.error("Thiếu secret INBOX_KEY."); process.exit(1); }
 
 const dir = "build/aoa";
 const files = existsSync(dir) ? (await readdir(dir)).filter((f) => f.endsWith(".json")).sort() : [];
-const { bundle, from } = await loadBundle(IK);
+// RESET=1 (Actions → Run workflow → "Xoá kho và nạp lại từ đầu"): bỏ toàn bộ số đã gộp, chỉ giữ file đang có trong input/
+const RESET = process.env.RESET === "1";
+let { bundle, from } = RESET ? { bundle: {}, from: "reset" } : await loadBundle(IK);
+if (RESET) console.log("Đã xoá kho dữ liệu nguồn, nạp lại từ các file trong input/.");
 if (from === "inbox") console.log("Chưa có kho input/vault/bundle.enc: lấy số từ src/inbox.sealed làm điểm khởi đầu.");
 
 // Danh sách NPP (mã ↔ DisID) để đọc TMS và ghi chú SaleOut
@@ -50,10 +53,11 @@ for (const j of jobs) {
 }
 for (const b of bad) console.warn("⚠ " + b);
 
-const changed = ok.length > 0 || from === "inbox";
+const changed = ok.length > 0 || from === "inbox" || RESET;
 if (changed) {
   bundle.at = at; bundle.ts = +now;
   bundle.log = [...ok.map((x) => ({ ...x })), ...(bundle.log || [])].slice(0, 40);
+  if (RESET) bundle.log = [...ok, { at, file: "", type: "Xoá kho, nạp lại từ đầu", months: [], msg: "" }];
   if (from === "inbox" && !ok.length) bundle.log = [{ at, file: "src/inbox.sealed", type: "Chuyển gói dữ liệu cũ vào kho", months: [], msg: "" }, ...(bundle.log || [])];
   await saveBundle(IK, bundle);
   console.log(`Đã lưu kho dữ liệu mã hoá (${ok.length} file mới).`);

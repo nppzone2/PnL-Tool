@@ -67,6 +67,7 @@ Không commit file dữ liệu thô.
 - Nạp tiếp nối: mỗi file chỉ ghi đè đúng NPP × tháng có trong file, các tháng khác giữ nguyên.
 - Sau khi xử lý, workflow **xoá file gốc** khỏi `input/`. Dữ liệu được giữ trong kho mã hoá `input/vault/bundle.enc` (khoá dẫn xuất từ secret `INBOX_KEY`). Lần chạy đầu tự chuyển số từ `src/inbox.sealed` cũ vào kho.
 - File sai loại hoặc lỗi: bị bỏ qua, lượt chạy hiện **dấu ✗ đỏ** và GitHub gửi email cho người upload. Chi tiết ở mục **Summary** của lượt chạy; các file đúng vẫn được cập nhật.
+- **Làm sạch và nạp lại từ đầu:** tab **Actions** → **Deploy P&L Tool** → **Run workflow** → chọn **Xoá kho và nạp lại từ đầu** → **Run workflow**. Kho dữ liệu nguồn và `src/inbox.sealed` bị xoá. Sau đó upload lại toàn bộ file vào `input/`. Số PnL Detail gốc trong `data.enc` vẫn giữ.
 - Admin xem tháng đã có và lịch sử upload ở tab **Dữ liệu & cài đặt**.
 - Repo public: file Excel đã upload vẫn còn trong lịch sử commit dù đã bị xoá khỏi thư mục.
 

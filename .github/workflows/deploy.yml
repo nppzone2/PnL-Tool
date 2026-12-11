@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      che_do:
+        description: 'Chọn thao tác'
+        type: choice
+        options: ['Cập nhật trang', 'Xoá kho và nạp lại từ đầu']
+        default: 'Cập nhật trang'
 
 permissions:
   contents: write
@@ -44,8 +50,11 @@ jobs:
 
       - name: Gộp vào kho dữ liệu mã hoá
         id: nap
-        run: node scripts/ingest.mjs
+        run: |
+          if [ "$RESET" = "1" ]; then rm -f src/inbox.sealed input/vault/bundle.enc; fi
+          node scripts/ingest.mjs
         env:
+          RESET: ${{ github.event_name == 'workflow_dispatch' && inputs.che_do == 'Xoá kho và nạp lại từ đầu' && '1' || '0' }}
           INBOX_KEY: ${{ secrets.INBOX_KEY }}
           DATA_KEY: ${{ secrets.DATA_KEY }}
 
@@ -72,7 +81,7 @@ jobs:
         run: |
           git config user.name "PnL Tool Bot"
           git config user.email "actions@github.com"
-          git add -A input/vault
+          git add -A input/vault src/inbox.sealed
           for f in input/*; do
             case "$f" in input/vault|input/.gitkeep) ;; *) git rm -rq --ignore-unmatch -- "$f" ;; esac
           done
