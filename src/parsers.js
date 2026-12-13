@@ -101,8 +101,8 @@ function sibuy(rows,old,file){const h=findHdr(rows,["Distributor_ID","Date_ID","
 
 // ---- SaleOut by Segment: cộng sản lượng theo Seller_ID × tháng × ShortCode × Outlet_Segment
 function soseg(rows,old,file,codeOf){codeOf=codeOf||(x=>x);const h=findHdr(rows,["Seller_ID","Outlet_Segment","ShortCode"]);if(h<0)throw new Error("Không thấy các cột Seller_ID, Outlet_Segment, ShortCode");
-  const H=hdr(rows,h),ix=k=>H.indexOf(k),iS=ix("Seller_ID"),iO=ix("Outlet_Segment"),iM=ix("Calendar_Month")>=0?ix("Calendar_Month"):ix("FullDelivDateTime_Month"),iK=ix("ShortCode"),iQ=ix("UOM")>=0?ix("UOM"):ix("Quantity"),iF=ix("FullDelivDateTime")>=0?ix("FullDelivDateTime"):ix("FullDelivDateTime - Month"),iOD=ix("OrderDate");if(iQ<0)throw new Error("Không thấy cột UOM / Quantity (sản lượng thùng)");
-  if(iF<0&&iM<0)throw new Error("Cần cột Calendar_Month, FullDelivDateTime_Month hoặc FullDelivDateTime");
+  const H=hdr(rows,h),ix=k=>H.indexOf(k),iS=ix("Seller_ID"),iO=ix("Outlet_Segment"),iM=["Calendar_Month","FullDelivDateTime_Month","FullDeliveryMonth"].map(ix).find(i=>i>=0)??-1,iK=ix("ShortCode"),iQ=ix("UOM")>=0?ix("UOM"):ix("Quantity"),iF=ix("FullDelivDateTime")>=0?ix("FullDelivDateTime"):ix("FullDelivDateTime - Month"),iOD=ix("OrderDate");if(iQ<0)throw new Error("Không thấy cột UOM / Quantity (sản lượng thùng)");
+  if(iF<0&&iM<0)throw new Error("Cần cột FullDeliveryMonth, FullDelivDateTime_Month, Calendar_Month hoặc FullDelivDateTime");
   // PnL Detail ghi sản lượng theo tháng giao đủ hàng: file chi tiết đơn có FullDelivDateTime thì lấy tháng giao.
   // Ngày dạng số (Excel) tính theo UTC; ngày dạng chữ hiểu theo giờ máy (GitHub Actions đặt giờ Việt Nam)
   const mOf=v=>{if(v instanceof Date||typeof v==="number"||/^\d+(\.\d+)?$/.test(String(v||"").trim()))return ym(toDate(v));const d=toDate(v);return d&&!isNaN(d)?d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"):null};

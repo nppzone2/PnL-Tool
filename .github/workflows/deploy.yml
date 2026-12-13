@@ -81,7 +81,8 @@ jobs:
         run: |
           git config user.name "PnL Tool Bot"
           git config user.email "actions@github.com"
-          git add -A input/vault src/inbox.sealed
+          git add -A input/vault
+          git ls-files --error-unmatch src/inbox.sealed >/dev/null 2>&1 && [ ! -e src/inbox.sealed ] && git rm -q --cached src/inbox.sealed || true
           for f in input/*; do
             case "$f" in input/vault|input/.gitkeep) ;; *) git rm -rq --ignore-unmatch -- "$f" ;; esac
           done

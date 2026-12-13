@@ -30,6 +30,9 @@ def read_openpyxl(p):
     wb = openpyxl.load_workbook(p, read_only=True, data_only=True)
     out = []
     for ws in wb.worksheets:
+        # File export từ Power BI ghi sai vùng dữ liệu (chỉ A1): bỏ qua vùng ghi sẵn, đọc hết các dòng
+        try: ws.reset_dimensions()
+        except Exception: pass
         out.append({'sheet': ws.title, 'aoa': trim([[cell(v) for v in row] for row in ws.iter_rows(values_only=True)])})
     wb.close()
     return out
