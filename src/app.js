@@ -807,6 +807,8 @@ function renderVerify(){const n=cur(),m=mon(),o=S.ops[okey()]||{},r=refM();
   // Ghi chú dưới mỗi Final: chi phí tháng trước theo P&L EDE (trước và sau share)
   const doMaxOpts=DO_MAX[m]?`<option value="${fmt(DO_MAX[m])}">DO cao nhất ${mLbl(m)}</option>`:"";
   const gs=GAS_MAX[m]||{},gasMaxOpts=(gs.e5?`<option value="${fmt(gs.e5)}">E5 RON 92 cao nhất ${mLbl(m)}</option>`:"")+(gs.e10?`<option value="${fmt(gs.e10)}">E10 RON 95-III cao nhất ${mLbl(m)}</option>`:"");
+  // Giá DO và xăng cao nhất của tháng làm P&L gom một chỗ, dưới bảng xăng dầu (nguồn Bộ Công Thương)
+  const maxBar=(DO_MAX[m]||gasMaxOpts)?`<div class="maxbar"><span class="muted">Giá cao nhất ${mLbl(m)} (Bộ Công Thương):</span>${DO_MAX[m]?`<select class="pick" data-pick="do" data-m="${m}"><option value="">Chọn giá DO…</option>${doMaxOpts}</select>`:""}${gasMaxOpts?`<select class="pick" data-pick="bike"><option value="">Chọn giá xăng…</option>${gasMaxOpts}</select>`:""}</div>`:"";
   const pmE=k=>{const pk=addM(m,-1),g=(gisCostsFor(n.id,pk)||{})[k];if(!g||!g.v)return `${mLbl(pk)} theo P&amp;L EDE: chưa có số`;const sh=g.s??100;return `${mLbl(pk)} theo P&amp;L EDE: trước share ${fmt(g.v)} · sau share ${fmt(g.v*sh/100)}`};
   const rows=ms.map(k=>{const t=((tmsSum(k)||{})[n.id])||null,l=t?truckLitres(t):{L:null,km:null},po=fuel("truck",k),lb=k===m&&po==null?fuelLatestBefore("truck",m):null,p=po!=null?po:(lb?lb.p:null),prov=lb?lb.k:null,adj=fuelAdjOf(k),L2=t?l.L*(1+adj/100):null,c=(t&&p)?L2*p:null,mm=n.months[k],gp=(gisCostsFor(n.id,k)||{}).petro||{};
     const shv=k===m?(S.ops[okey()]||{}).petro_sh:gp.s;
@@ -818,12 +820,13 @@ function renderVerify(){const n=cur(),m=mon(),o=S.ops[okey()]||{},r=refM();
   ${rows.map(x=>{const d=x.cs!=null&&x.act!=null?x.act-x.cs:null;return `<tr${x.k===m?' style="background:var(--green-soft)"':""}><td class="l"><b>${mLbl(x.k)}</b>${x.k===m?"<small>tháng làm P&amp;L</small>":""}</td><td data-label="Chuyến / Km">${x.t?fmt(x.t.trips)+" / "+fmt(x.l.km):'<span class="muted">chưa có TMS</span>'}</td>
     <td data-label="Số lít TMS">${x.L2!=null?fmt(x.L2):"–"}${x.adj&&x.l.L!=null?`<br><small class="muted">gốc ${fmt(x.l.L)}</small>`:""}</td>
     <td data-label="Điều chỉnh %"><input class="v" inputmode="decimal" data-fadj="${x.k}" value="${x.adj?fmt(x.adj,1):""}" placeholder="0"></td>
-    <td data-label="Giá DO (đ/lít)"><input class="v" inputmode="decimal" data-fuel="truck" data-m="${x.k}" value="${x.po!=null?fmt(x.po):""}" placeholder="${x.prov?fmt(x.p):"nhập giá"}">${x.prov?`<br><small class="muted">tạm tính theo ${mLbl(x.prov)}</small>`:""}${x.k===m&&DO_MAX[m]?`<select class="pick" data-pick="do" data-m="${m}"><option value="">Chọn giá cao nhất…</option>${doMaxOpts}</select>`:""}</td>
+    <td data-label="Giá DO (đ/lít)"><input class="v" inputmode="decimal" data-fuel="truck" data-m="${x.k}" value="${x.po!=null?fmt(x.po):""}" placeholder="${x.prov?fmt(x.p):"nhập giá"}">${x.prov?`<br><small class="muted">tạm tính theo ${mLbl(x.prov)}</small>`:""}</td>
     <td data-label="% share NPP">${x.sh!=null?`${fmt(x.sh,0)}%`:'<span class="muted">chưa nhập</span>'}</td>
     <td data-label="Chi phí TMS sau share"><b>${x.cs!=null?fmt(x.cs):"–"}</b>${x.c!=null?`<br><small class="muted">${fmt(x.c)}</small>`:""}</td>
     <td data-label="Chi phí NPP sau share">${x.act!=null?`<b>${fmt(x.act)}</b>`:'<span class="muted">chưa nhập</span>'}${x.pre!=null?`<br><small class="muted">${fmt(x.pre)}</small>`:""}</td>
     <td data-label="Chênh lệch">${d!=null?`<span class="${Math.abs(d)/x.cs>.15?"d-dn":""}"><b>${d>0?"+":""}${fmt(d)}</b><br><small>${d>0?"+":""}${fmt(d/x.cs*100,1)}%</small></span>`:"–"}</td></tr>`}).join("")}
   </tbody></table></div>
+  ${maxBar}
   ${(()=>{const line=x=>!x?"":x.c==null?`${mLbl(x.k)}: ${x.L2==null?"chưa có dữ liệu TMS":"chưa có giá xăng"}`:x.pre==null?`${mLbl(x.k)}: TMS trước share ${fmt(x.c)}, NPP chưa nhập`:`${mLbl(x.k)}: TMS trước share ${fmt(x.c)}, NPP trước share ${fmt(x.pre)}, chênh ${x.pre-x.c>0?"+":""}${fmt((x.pre-x.c)/x.c*100,1)}%${x.prov?` (giá tạm tính theo ${mLbl(x.prov)})`:""}`;
 const pm=rows.find(x=>x.k!==m)||null;return `<p class="hint">${[line(cur9),line(pm)].filter(Boolean).join("<br>")}</p>`})()}
   <div class="vfinal"><span>Final xăng dầu xe tải ${mLbl(m)}</span><input class="v" inputmode="decimal" data-fin="petro" value="${fp!=null?fmt(fp):""}" placeholder="${nppRaw!=null?fmt(nppRaw):"nhập số final"}">
@@ -832,7 +835,6 @@ const pm=rows.find(x=>x.k!==m)||null;return `<p class="hint">${[line(cur9),line(
   <div class="vfinal"><span>Final xăng dầu xe máy ${mLbl(m)}</span><input class="v" inputmode="decimal" data-fin="bike" value="${FIN("bike")!=null?fmt(FIN("bike")):""}" placeholder="${opsTotal(OPS_UI[1])!=null?fmt(opsTotal(OPS_UI[1])):"nhập số final"}">
     <span class="muted">NPP nhập: ${opsTotal(OPS_UI[1])!=null?fmt(opsTotal(OPS_UI[1])):"–"} (trước share: ${opsRaw(OPS_UI[1])!=null?fmt(opsRaw(OPS_UI[1])):"–"}) · Tham chiếu M-2: ${r?fmt(r.bike||0):"–"}</span></div>
   <p class="hint">${pmE("bike")}</p>
-  ${gasMaxOpts?`<select class="pick" data-pick="bike"><option value="">Chọn giá xăng cao nhất…</option>${gasMaxOpts}</select>`:""}
   <details class="sec" style="margin-top:10px"><summary><span class="t">Định mức tiêu hao &amp; hệ số quãng đường</span><span class="tag">lít / 100 km</span></summary><div class="body">
     <div class="toolbar"><label class="chk" for="kmF">Hệ số quãng đường</label><input class="v" id="kmF" inputmode="decimal" value="${fmt(S.kmF,2)}" style="max-width:80px"><span class="muted">× km kế hoạch TMS (TMS_Planned_Distance), bù đường về kho</span></div>
     <div class="scroll"><table class="dt"><tbody>${Object.keys(S.norm).map(c=>`<tr><td class="l">${esc(c)}</td><td><input class="v" inputmode="decimal" data-norm="${esc(c)}" value="${fmt(S.norm[c],1)}" style="max-width:90px"></td></tr>`).join("")}</tbody></table></div>
