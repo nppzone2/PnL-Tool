@@ -736,7 +736,7 @@ function renderOps(){const n=cur(),m=mon(),r=refM(),o=S.ops[okey()]||{},V=r?r.vo
   const closedNote=isOpen()?"":`<p class="lead">${mLbl(m)} đã chốt trên PnL Detail. Số nhập ở đây chỉ để đối chiếu, không thay đổi P&amp;L.</p>`;
   const inp=(k,bad)=>`<input class="v${bad?" lowp":""}" inputmode="decimal" data-op="${k}" value="${o[k]!=null&&o[k]!==""?fmt(o[k]):""}" placeholder="${OP_PH[k]||"VND"}">`;
   $("#opsOut").innerHTML=`${closedNote}<div class="scroll"><table class="dt ops"><thead><tr><th class="l">Hạng mục</th><th>Số lượng</th><th>Đơn giá / Lương căn bản</th><th>Phụ cấp</th><th>Thưởng</th><th>%Share</th><th>Tổng tiền ${mLbl(m)}</th><th>Tham chiếu M-2</th><th>Chênh lệch</th></tr></thead><tbody>
-  ${OPS_UI.map(u=>{const t=opsTotal(u),rv=r?u.ref(r):null,bad=u.req&&!creditOk(),cell={},gq=(gisCostsFor(n.id,addM(m,-1))||{})[u.id]||{};
+  ${OPS_UI.map(u=>{const t=opsTotal(u),rv=r?u.ref(r):null,bad=u.req&&!creditOk(),cell={},gq=(gisCostsFor(n.id,addM(m,-1))||{})[({wh:"hireWh",drv:"driver"})[u.id]||u.id]||{};
     // So sánh tài xế với PnL Detail gồm cả phụ xế (vẫn nhập tách hai dòng)
     const tc=u.id==="drv"?(t!=null?t+(opsTotal(OPS_UI.find(x=>x.id==="asst"))||0):null):t,d=tc!=null&&rv?tc-rv:null;u.f.forEach(([k])=>cell[OP_SLOT[k]]=k);
     const totIsInput=!!cell.t&&u.req;
