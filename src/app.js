@@ -1205,4 +1205,4 @@ document.addEventListener("change",e=>{const sel=e.target;if(!(sel instanceof HT
   if(inp){inp.value=sel.value;inp.dispatchEvent(new Event("change",{bubbles:true}))}
   sel.value="";});
 // % share khấu hao nhập ở tab Khấu hao: lưu theo NPP và tháng, GIS tự cập nhật
-document.addEventListener("change",e=>{const el=e.target;if(!(el instanceof HTMLInputElement)||!el.dataset.dsh)return;const k=el.dataset.dsh,key=cur().id+"|"+mon();S.depShare=S.depShare||{};S.depShare[key]=S.depShare[key]||{};const v=parse(el.value);if(v>=0&&v<=100)S.depShare[key][k]=v;else delete S.depShare[key][k];LS.set("depShare",S.depShare);renderDep();applyDepRefs(false);refreshDerived()});
+document.addEventListener("change",e=>{const el=e.target;if(!(el instanceof HTMLInputElement)||!el.dataset.dsh)return;const k=el.dataset.dsh,key=cur().id+"|"+mon();S.depShare=S.depShare||{};S.depShare[key]=S.depShare[key]||{};const v=parse(el.value);if(v>=0&&v<=100)S.depShare[key][k]=v;else delete S.depShare[key][k];LS.set("depShare",S.depShare);renderDep();applyDepRefs(false);renderGis();refreshDerived()});
