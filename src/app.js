@@ -706,7 +706,7 @@ const OPS_UI=[
   {id:"petro",t:"Chi phí xăng dầu xe tải",f:[["petroN","Số lượng xe"],["petroT","Tổng tiền (VND)"]],tot:o=>o.petroT,ref:m=>m.petro,priceNote:"VND → Tổng chi phí (đ)"},
   {id:"bike",t:"Chi phí xăng dầu xe máy",f:[["bikeN","Số lượng xe"],["bikeT","Tổng tiền (VND)"]],tot:o=>o.bikeT,ref:m=>m.bike,priceNote:"VND → Tổng chi phí (đ)"},
   {id:"rent",t:"Chi phí thuê xe ngoài",f:[["rent","Chi phí thuê (VND)"]],tot:o=>o.rent,ref:m=>m.trOther,priceNote:"VND → Tổng chi phí (đ)"},
-  {id:"wh",t:"Phí thuê kho",f:[["whArea","Diện tích (m²)"],["whPrice","Đơn giá (đ/m²)"]],tot:o=>o.whArea*o.whPrice,ref:m=>m.hireWh},
+  {id:"wh",t:"Phí thuê kho",f:[["whArea","Diện tích (m²)"],["whPrice","Đơn giá (đ/m²)"]],tot:o=>o.whArea*o.whPrice,ref:m=>m.hireWh,priceNote:"VND → Đơn giá/m²"},
   {id:"drv",t:"Lương thưởng tài xế",f:[["drvN","Số người"],["drvBase","Lương căn bản"],["drvAllow","Phụ cấp"],["drvBonus","Thưởng"]],tot:o=>o.drvN*((o.drvBase||0)+(o.drvAllow||0)+(o.drvBonus||0)),ref:m=>m.driver,priceNote:"VND → Lương/người (đ)"},
   {id:"asst",t:"Lương thưởng phụ xế",f:[["asstN","Số người"],["asstBase","Lương căn bản"],["asstAllow","Phụ cấp"],["asstBonus","Thưởng"]],tot:o=>o.asstN*((o.asstBase||0)+(o.asstAllow||0)+(o.asstBonus||0)),ref:()=>null,opt:true,priceNote:"VND → Lương/người (đ)"},
   {id:"dsm",t:"Lương nhân viên DSM",f:[["dsmN","Số người"],["dsmBase","Lương căn bản"],["dsmAllow","Phụ cấp"],["dsmBonus","Thưởng"]],tot:o=>o.dsmN*((o.dsmBase||0)+(o.dsmAllow||0)+(o.dsmBonus||0)),ref:m=>m.dsm,priceNote:"VND → Lương/người (đ)"},
