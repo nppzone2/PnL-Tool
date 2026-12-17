@@ -911,7 +911,9 @@ const depGroup=c=>/nâng/i.test(c)?"fork":/bánh|phương tiện/i.test(c)?"truc
 const FA_SEED=(typeof FA_DATA!=="undefined"?FA_DATA:[]).map((x,i)=>({k:"b"+i,d:String(x.d),n:x.n,c:x.c,v:x.v,s:x.s,l:+x.l||DEP_LIFE}));
 let FA=[],FA_SAVED=false,FA_DIRTY=false,FA_ERR="";
 // Sổ đang dùng: sổ nạp sẵn trong bản build, hoặc sổ đã lưu trên hệ thống
-function setFA(items){FA=items.map(x=>({k:String(x.k),id:String(x.d),name:x.n,cat:x.c,group:depGroup(x.c),cost:+x.v,s:x.s,y:+x.s.slice(0,4),m:+x.s.slice(5,7),day:+x.s.slice(8,10),life:+x.l||DEP_LIFE}))}
+// Loại TSCĐ chuẩn hoá theo 3 nhóm khấu hao, để xe tải, xe 3 bánh không bị tách thành nhiều loại
+const depCat=c=>{const g=depGroup(c);return g==="truck"?"Phương tiện vận tải / xe 3 bánh":g==="fork"?"Xe nâng":"Thiết bị văn phòng"};
+function setFA(items){FA=items.map(x=>({k:String(x.k),id:String(x.d),name:x.n,cat:depCat(x.c),group:depGroup(x.c),cost:+x.v,s:x.s,y:+x.s.slice(0,4),m:+x.s.slice(5,7),day:+x.s.slice(8,10),life:+x.l||DEP_LIFE}))}
 const faRaw=()=>FA.map(a=>({k:a.k,d:a.id,n:a.name,c:a.cat,v:a.cost,s:a.s,l:a.life}));
 setFA(FA_SEED);
 const depIdx=(y,m)=>y*12+(m-1);
