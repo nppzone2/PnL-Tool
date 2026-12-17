@@ -478,7 +478,9 @@ function gisSheet(){const rows=gisRows(),L=[];const v=id=>{const el=$("#"+id);re
   L.push({h:"2. Sale revenue - Doanh thu",cols:["Wholesale","Retail"]});
   L.push({n:"Discount for WholeSales - Chiết khấu bán hàng (Toàn bộ outlet)",c:[v("discWs"),v("discWs")]});
   L.push({h:"3. Operation cost - Chi phí cho HVN",cols:["Qty","VND","% share"]});
-  GIS_OPS.forEach(([g,ks])=>{L.push({g});ks.forEach(k=>L.push({n:opName(k),k,c:[v(k+"_q"),v(k+"_v"),v(k+"_s")]}))});
+  // % share khấu hao đọc thẳng từ tab Khấu hao (cùng nguồn), không qua ô trung gian
+  const depShareCell=k=>{if(v(k+"_v")==null||(gcLocked()&&mon()<DEP_FA_FROM))return v(k+"_s");return depShareOf(k,mon())};
+  GIS_OPS.forEach(([g,ks])=>{L.push({g});ks.forEach(k=>L.push({n:opName(k),k,c:[v(k+"_q"),v(k+"_v"),DEP_SHARE_KEYS.includes(k)?depShareCell(k):v(k+"_s")]}))});
   GIS_MK.forEach(([g,ks])=>{L.push({g,cols:["","VND","%"]});ks.forEach(k=>L.push({n:opName(k),c:[null,v(k+"_v"),v(k+"_p")]}))});
   L.push({h:"4. Other incomes - Thu nhập khác từ kinh doanh HVN",cols:["","","VND / %"]});
   L.push({n:"Other (Increase price/Promotion) - Thu nhập từ tăng giá, KM",c:[null,null,v("oiOther")]});
