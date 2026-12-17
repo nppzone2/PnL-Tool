@@ -38,7 +38,7 @@ if(PNL_SRC)for(const id in PNL_SRC.data){const x=PNL_SRC.data[id];let n=NPP.find
   // Tháng mở (chưa chốt) chỉ giữ một tháng ngay sau tháng chốt cuối cùng
   const ks=Object.keys(n.months).filter(k=>!n.months[k].open).sort(),last=ks[ks.length-1];
   if(last)for(const k of Object.keys(n.months))if(n.months[k].open&&k<=last)delete n.months[k]}
-const S={fuelAdj:LS.get("fuelAdj",{}),tmsSum:(BUN.tms&&BUN.tms.sums)||{},fuel:LS.get("fuel",{}),fuelW:LS.get("fuelW",50),soSum:LS.get("soSum",{}),so:LS.get("so",null)||SO_DEFAULT,gis:pickSrc("gis")||{file:null,prices:{}},soseg:pickSrc("soseg"),sibuy:pickSrc("sibuy"),chan:LS.get("chan",null)||{...DEFAULT_CHAN},prices:LS.get("prices",{})};
+const S={fuelAdj:LS.get("fuelAdj",{}),fuelGas:LS.get("fuelGas",{}),tmsSum:(BUN.tms&&BUN.tms.sums)||{},fuel:LS.get("fuel",{}),fuelW:LS.get("fuelW",50),soSum:LS.get("soSum",{}),so:LS.get("so",null)||SO_DEFAULT,gis:pickSrc("gis")||{file:null,prices:{}},soseg:pickSrc("soseg"),sibuy:pickSrc("sibuy"),chan:LS.get("chan",null)||{...DEFAULT_CHAN},prices:LS.get("prices",{})};
 
 // ---- benchmarks (closed months only)
 const gsum=(m,g)=>GRPKEYS[g].reduce((a,k)=>a+(m[k]||0),0);
@@ -685,6 +685,8 @@ function tmsSum(m){const all=Object.assign({},TMS_SUM_DEFAULT,S.tmsSum||{});retu
 // Giá xăng dầu độc lập theo từng NPP: lưu theo "DisID|loại xe". Giá chung cũ (không có DisID) chỉ dùng khi NPP chưa nhập giá riêng.
 const fuelKey=v=>cur().id+"|"+v;
 const fuelAdjOf=k=>+(((S.fuelAdj||{})[cur().id+"|"+k])||0);
+// NPP dùng DO (mặc định) hoặc xăng: chi phí xe tải tính theo giá nhiên liệu đã chọn
+const fuelTypeOf=()=>((S.fuelGas||{})[cur().id])==="gas"?"gas":"truck";
 const fuel=(v,m)=>{const own=((S.fuel||{})[fuelKey(v)]||{})[m];return own!=null?own:(((S.fuel||{})[v]||{})[m]||null)};
 const NORM_DEFAULT={"Truck 1 Ton":12,"Truck 1.25 Ton":12.5,"Truck 1.5 Ton":13,"Truck 2 Ton":14.5,"Truck 2.5 Ton":16,"Truck 3.5 Ton":18,"Truck 5 Ton":21,"Truck 8 Ton":26,"Truck 10 Ton":29,"Truck 15 Ton":35};
 S.norm=Object.assign({},NORM_DEFAULT,LS.get("norm2",{}));S.kmF=LS.get("kmF",1.3);
@@ -808,19 +810,20 @@ function renderVerify(){const n=cur(),m=mon(),o=S.ops[okey()]||{},r=refM();
   const doMaxOpts=DO_MAX[m]?`<option value="${fmt(DO_MAX[m])}">DO cao nhất ${mLbl(m)}</option>`:"";
   const gs=GAS_MAX[m]||{},gasMaxOpts=(gs.e5?`<option value="${fmt(gs.e5)}">E5 RON 92 cao nhất ${mLbl(m)}</option>`:"")+(gs.e10?`<option value="${fmt(gs.e10)}">E10 RON 95-III cao nhất ${mLbl(m)}</option>`:"");
   // Giá DO và xăng cao nhất của tháng làm P&L gom một chỗ (nguồn Bộ Công Thương): DO điền vào ô Giá DO, xăng cho NPP dùng xăng điền vào ô Final xăng xe máy
-  const maxBar=(DO_MAX[m]||gasMaxOpts)?`<div class="maxbar"><span class="muted">Giá cao nhất ${mLbl(m)} (Bộ Công Thương):</span>${DO_MAX[m]?`<select class="pick" data-pick="do" data-m="${m}"><option value="">Chọn giá DO…</option>${doMaxOpts}</select>`:""}${gasMaxOpts?`<select class="pick" data-pick="bike"><option value="">Chọn giá xăng…</option>${gasMaxOpts}</select>`:""}</div>`:"";
+  const vt=fuelTypeOf();
+  const maxBar=(DO_MAX[m]||gasMaxOpts)?`<div class="maxbar"><span class="muted">Giá cao nhất ${mLbl(m)} (Bộ Công Thương):</span>${DO_MAX[m]?`<select class="pick" data-pick="do" data-m="${m}"><option value="">Chọn giá DO…</option>${doMaxOpts}</select>`:""}${gasMaxOpts?`<select class="pick" data-pick="gas" data-m="${m}"><option value="">Chọn giá xăng…</option>${gasMaxOpts}</select>`:""}<span class="muted">NPP dùng:</span><select data-fgas="1"><option value="truck"${vt==="truck"?" selected":""}>DO</option><option value="gas"${vt==="gas"?" selected":""}>Xăng</option></select></div>`:"";
   const pmE=k=>{const pk=addM(m,-1),g=(gisCostsFor(n.id,pk)||{})[k];if(!g||!g.v)return `${mLbl(pk)} theo P&amp;L EDE: chưa có số`;const sh=g.s??100;return `${mLbl(pk)} theo P&amp;L EDE: trước share ${fmt(g.v)} · sau share ${fmt(g.v*sh/100)}`};
-  const rows=ms.map(k=>{const t=((tmsSum(k)||{})[n.id])||null,l=t?truckLitres(t):{L:null,km:null},po=fuel("truck",k),lb=k===m&&po==null?fuelLatestBefore("truck",m):null,p=po!=null?po:(lb?lb.p:null),prov=lb?lb.k:null,adj=fuelAdjOf(k),L2=t?l.L*(1+adj/100):null,c=(t&&p)?L2*p:null,mm=n.months[k],gp=(gisCostsFor(n.id,k)||{}).petro||{};
+  const rows=ms.map(k=>{const t=((tmsSum(k)||{})[n.id])||null,l=t?truckLitres(t):{L:null,km:null},po=fuel(vt,k),lb=k===m&&po==null?fuelLatestBefore(vt,m):null,p=po!=null?po:(lb?lb.p:null),prov=lb?lb.k:null,adj=fuelAdjOf(k),L2=t?l.L*(1+adj/100):null,c=(t&&p)?L2*p:null,mm=n.months[k],gp=(gisCostsFor(n.id,k)||{}).petro||{};
     const shv=k===m?(S.ops[okey()]||{}).petro_sh:gp.s;
     const sh=shv==null||shv===""||!isFinite(shv)?null:+shv,cs=c!=null&&sh!=null?c*sh/100:null;
     const act=k===m?npp:(mm&&!mm.open?mm.petro:null),pre=k===m?nppRaw:(mm&&!mm.open&&gp.v!=null?gp.v:null);return {k,t,l,po,p,prov,adj,L2,c,sh,cs,act,pre}});
   const cur9=rows.find(x=>x.k===m),fp=FIN("petro"),outs=hist(n,m).every(k=>!(n.months[k].petro>0))&&hist(n,m).some(k=>n.months[k].trOther>0);
   $("#vFuel").innerHTML=`${outs?`<p class="hint"><b style="color:var(--amber)">${n.code} thuê ngoài vận chuyển</b>, chi phí xăng dầu nằm trong mục Thuê xe ngoài. Số tính từ TMS chỉ để tham khảo.</p>`:""}
-  <div class="scroll"><table class="dt fuel"><thead><tr><th class="l">Tháng</th><th>Chuyến / Km</th><th>Số lít TMS</th><th>Điều chỉnh %</th><th>Giá DO (đ/lít)</th><th>% share NPP</th><th>Chi phí TMS sau share</th><th>Chi phí NPP sau share</th><th>Chênh lệch</th></tr></thead><tbody>
+  <div class="scroll"><table class="dt fuel"><thead><tr><th class="l">Tháng</th><th>Chuyến / Km</th><th>Số lít TMS</th><th>Điều chỉnh %</th><th>${vt==="gas"?"Giá xăng (đ/lít)":"Giá DO (đ/lít)"}</th><th>% share NPP</th><th>Chi phí TMS sau share</th><th>Chi phí NPP sau share</th><th>Chênh lệch</th></tr></thead><tbody>
   ${rows.map(x=>{const d=x.cs!=null&&x.act!=null?x.act-x.cs:null;return `<tr${x.k===m?' style="background:var(--green-soft)"':""}><td class="l"><b>${mLbl(x.k)}</b>${x.k===m?"<small>tháng làm P&amp;L</small>":""}</td><td data-label="Chuyến / Km">${x.t?fmt(x.t.trips)+" / "+fmt(x.l.km):'<span class="muted">chưa có TMS</span>'}</td>
     <td data-label="Số lít TMS">${x.L2!=null?fmt(x.L2):"–"}${x.adj&&x.l.L!=null?`<br><small class="muted">gốc ${fmt(x.l.L)}</small>`:""}</td>
     <td data-label="Điều chỉnh %"><input class="v" inputmode="decimal" data-fadj="${x.k}" value="${x.adj?fmt(x.adj,1):""}" placeholder="0"></td>
-    <td data-label="Giá DO (đ/lít)"><input class="v" inputmode="decimal" data-fuel="truck" data-m="${x.k}" value="${x.po!=null?fmt(x.po):""}" placeholder="${x.prov?fmt(x.p):"nhập giá"}">${x.prov?`<br><small class="muted">tạm tính theo ${mLbl(x.prov)}</small>`:""}</td>
+    <td data-label="${vt==="gas"?"Giá xăng (đ/lít)":"Giá DO (đ/lít)"}"><input class="v" inputmode="decimal" data-fuel="${vt}" data-m="${x.k}" value="${x.po!=null?fmt(x.po):""}" placeholder="${x.prov?fmt(x.p):"nhập giá"}">${x.prov?`<br><small class="muted">tạm tính theo ${mLbl(x.prov)}</small>`:""}</td>
     <td data-label="% share NPP">${x.sh!=null?`${fmt(x.sh,0)}%`:'<span class="muted">chưa nhập</span>'}</td>
     <td data-label="Chi phí TMS sau share"><b>${x.cs!=null?fmt(x.cs):"–"}</b>${x.c!=null?`<br><small class="muted">${fmt(x.c)}</small>`:""}</td>
     <td data-label="Chi phí NPP sau share">${x.act!=null?`<b>${fmt(x.act)}</b>`:'<span class="muted">chưa nhập</span>'}${x.pre!=null?`<br><small class="muted">${fmt(x.pre)}</small>`:""}</td>
@@ -1177,6 +1180,9 @@ document.querySelectorAll(".tabs button").forEach(b=>{if(!tabOk(b.dataset.tab)){
 goTab("pl");
 // Chọn giá tối đa từ danh sách: điền vào ô tương ứng và tính lại
 document.addEventListener("change",e=>{const sel=e.target;if(!(sel instanceof HTMLSelectElement)||!sel.classList.contains("pick")||!sel.value)return;
+  if(sel.dataset.pick==="gas"){const v=parse(sel.value);S.fuel=S.fuel||{};const fk=fuelKey("gas");S.fuel[fk]=S.fuel[fk]||{};if(v)S.fuel[fk][sel.dataset.m]=v;LS.set("fuel",S.fuel);sel.value="";renderVerify();refreshDerived();saveVerify();return}
   const inp=sel.dataset.pick==="do"?document.querySelector('input[data-fuel="truck"][data-m="'+sel.dataset.m+'"]'):document.querySelector('input[data-fin="bike"]');
   if(inp){inp.value=sel.value;inp.dispatchEvent(new Event("change",{bubbles:true}))}
   sel.value="";});
+// Chọn NPP dùng DO hoặc xăng: nhớ theo từng NPP trên máy này
+document.addEventListener("change",e=>{const sel=e.target;if(!(sel instanceof HTMLSelectElement)||!sel.dataset.fgas)return;S.fuelGas=S.fuelGas||{};S.fuelGas[cur().id]=sel.value==="gas"?"gas":"truck";LS.set("fuelGas",S.fuelGas);renderVerify();refreshDerived()});
