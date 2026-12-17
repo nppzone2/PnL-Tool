@@ -467,6 +467,8 @@ function gisRows(){const n=cur(),so=soFor(n.id,mon());
   return soSkus(so).map(sku=>{const ws=typed(sku,"SDIS"),b=retailBlend(sku,so),r=so&&so[sku]||{};
     return {sku,name:`${sku} - ${SKU_NAME[sku]||""}`,ws:finPrice(sku,"ws")??ws,rt:finPrice(sku,"rt")??rt1k(b.v),share:b.share,vol:(r.SDIS||0)+(r.OFF||0)+(r.ON||0)}})}
 const GIS_OPS=[["Total Depreciation / Tổng khấu hao",["depTruck","depFork","depTools"]],["Total Transportation - Tổng CP vận chuyển",["petro","bike","trOther"]],["Total management cost - Chi phí nhân sự",["hireWh","driver","whKeeper","dsm","mgmt","office","otherFee"]]];
+// % share khấu hao lấy từ tab Khấu hao, GIS chỉ đọc (không nhập tay)
+const DEP_SHARE_KEYS=["depTruck","depFork","depTools"];
 const OPS_SHARED=new Set(["petro","bike","trOther","hireWh","driver"]),OPS_SHARE_ID={petro:"petro",bike:"bike",trOther:"rent",hireWh:"wh",driver:"drv"};
 const GIS_MK=[["Total market investment - Chi phí đầu tư thị trường",["mkWs","mkRt","mkOt"]],["Capital cost - Chi phí vốn",["capInt","capBad","capOt"]]];
 const opName=k=>{const o=OPS.find(x=>x[0]===k)||MKS.find(x=>x[0]===k);return `${o[1]} - ${o[2]}`};
@@ -493,7 +495,7 @@ function renderGis(){const L=gisSheet();let cols=3,html="";
   L.forEach(x=>{if(GIS_HIDE&&x.miss)return;if(x.h){const c=x.cols;html+=`<tr class="sech"><th class="l" colspan="${4-c.length}">${esc(x.h)}</th>${c.map(t=>`<th>${t}</th>`).join("")}</tr>`}
     else if(x.g){html+=`<tr class="subh"><td class="l" colspan="4">${esc(x.g)}</td></tr>`}
     else{const c=x.c;const cells=c.length===2?[null,...c]:c;
-      html+=`<tr${x.miss?' class="miss"':""}><td class="l">${esc(x.n)}${x.extra?` <span class="chip">${x.extra}</span>`:""}</td>${cells.map((z,i)=>x.k&&i===2&&OPS_SHARED.has(x.k)?`<td><input class="v" inputmode="decimal" data-gshare="${x.k}" value="${shareShown(x.k)}"${gcLocked()?" readonly":""}" placeholder="100%" style="max-width:90px;min-width:70px" title="Đồng bộ với %Share ở tab Chi phí vận hành"></td>`:x.k&&i===2?`<td><input class="v" inputmode="decimal" data-gshare="${x.k}" value="${z!=null?fmt(z,Math.abs(z%1)>1e-9?2:0):""}" placeholder="%" style="max-width:90px;min-width:70px"></td>`:`<td>${z==null?(c.length===2&&i===0?"":'<span class="muted">–</span>'):fmt(z,Math.abs(z%1)>1e-9?2:0)}</td>`).join("")}</tr>`}});
+      html+=`<tr${x.miss?' class="miss"':""}><td class="l">${esc(x.n)}${x.extra?` <span class="chip">${x.extra}</span>`:""}</td>${cells.map((z,i)=>x.k&&i===2&&DEP_SHARE_KEYS.includes(x.k)?`<td><input class="v" readonly title="Lấy từ tab Khấu hao" value="${z!=null?fmt(z,Math.abs(z%1)>1e-9?2:0):""}" placeholder="%" style="max-width:90px;min-width:70px"></td>`:x.k&&i===2&&OPS_SHARED.has(x.k)?`<td><input class="v" inputmode="decimal" data-gshare="${x.k}" value="${shareShown(x.k)}"${gcLocked()?" readonly":""}" placeholder="100%" style="max-width:90px;min-width:70px" title="Đồng bộ với %Share ở tab Chi phí vận hành"></td>`:x.k&&i===2?`<td><input class="v" inputmode="decimal" data-gshare="${x.k}" value="${z!=null?fmt(z,Math.abs(z%1)>1e-9?2:0):""}" placeholder="%" style="max-width:90px;min-width:70px"></td>`:`<td>${z==null?(c.length===2&&i===0?"":'<span class="muted">–</span>'):fmt(z,Math.abs(z%1)>1e-9?2:0)}</td>`).join("")}</tr>`}});
   $("#gisT").innerHTML=`<tbody>${html}</tbody>`;
   const miss=L.filter(x=>x.miss).length;$("#gisMiss").textContent=miss?`${miss} SKU chưa đủ giá, bổ sung ở tab Giá bán.`:"Đã đủ giá cho tất cả SKU.";}
 $("#gisHideMiss").onclick=()=>{GIS_HIDE=!GIS_HIDE;LS.set("gisHide",GIS_HIDE);renderGis()};
@@ -771,8 +773,8 @@ $("#opsSubmit").addEventListener("click",async()=>{if(!creditOk()||OPS_UI.some(s
 // push ops + verify finals into the P&L engine fields (open month only)
 const ENG_KEYS=["petro","bike","trOther","hireWh","driver","whKeeper","dsm","mgmt","office","otherFee"];
 S.gshare=LS.get("gshare",{});
-function applyShares(){const g=S.gshare[okey()]||{};for(const k in g)if(!OPS_SHARED.has(k))set(k+"_s",g[k])}
-$("#gisT").addEventListener("change",e=>{const k=e.target.dataset.gshare;if(!k)return;const key=okey();
+function applyShares(){const g=S.gshare[okey()]||{};for(const k in g)if(!OPS_SHARED.has(k)&&!DEP_SHARE_KEYS.includes(k))set(k+"_s",g[k])}
+$("#gisT").addEventListener("change",e=>{const k=e.target.dataset.gshare;if(!k||DEP_SHARE_KEYS.includes(k))return;const key=okey();
   if(OPS_SHARED.has(k)){const id=OPS_SHARE_ID[k];S.ops[key]=S.ops[key]||{};const v=e.target.value.trim()===""?null:parse(e.target.value);
     if(v==null)delete S.ops[key][id+"_sh"];else S.ops[key][id+"_sh"]=Math.min(Math.max(v,0),100);LS.set("ops",S.ops);refreshDerived();return}
   S.gshare[key]=S.gshare[key]||{};
