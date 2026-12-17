@@ -716,13 +716,15 @@ const OPS_UI=[
   {id:"otherFee",t:"Chi phí phát sinh khác, giao tế",f:[["otherFee","Tổng tiền (VND)"]],tot:o=>o.otherFee,ref:m=>m.otherFee,priceNote:"VND → Tổng chi phí (đ)"},
   {id:"promo",t:"Chi phí thúc đẩy bán ra",refNote:"Chi phí dùng để làm chương trình bán hàng (ví dụ: chương trình cho SKU slow moving, chương trình cho mùa thấp điểm…)",f:[["promo","Chi phí (VND)"]],tot:o=>o.promo,ref:m=>(m.mkWs||0)+(m.mkRt||0)+(m.mkOt||0)},
   {id:"credit",t:"Công nợ thị trường",f:[["credit","Số dư công nợ (VND)"]],tot:o=>o.credit,ref:m=>m.credit,req:true}];
-function opsRaw(u){const o=S.ops[okey()]||{};if(u.f.some(([k])=>o[k]==null||o[k]===""))return null;return u.tot(o)}
+// Ô NPP không điền được tính là 0; riêng mục bắt buộc (công nợ) vẫn phải nhập
+const zeroFill=(u,o)=>{const z={...o};u.f.forEach(([k])=>{if(z[k]==null||z[k]==="")z[k]=0});return z};
+function opsRaw(u){const o=S.ops[okey()]||{};if(u.req&&u.f.some(([k])=>o[k]==null||o[k]===""))return null;return u.tot(zeroFill(u,o))}
 const opsShare=u=>{const v=(S.ops[okey()]||{})[u.id+"_sh"];return v==null||v===""||!isFinite(v)?100:Math.min(Math.max(v,0),100)};
 function opsTotal(u){const t=opsRaw(u);return t==null?null:u.req?t:t*opsShare(u)/100}
 // Số đã điều chỉnh ở tab Verify (nhập đè lên số NPP), dùng cho P&L và các bảng Verify
 const ovOps=()=>((S.fin[okey()]||{}).ops)||{};
 const effO=()=>({...(S.ops[okey()]||{}),...ovOps()});
-function opsRawE(u){const o=effO();if(u.f.some(([k])=>o[k]==null||o[k]===""))return null;return u.tot(o)}
+function opsRawE(u){const o=effO();if(u.req&&u.f.some(([k])=>o[k]==null||o[k]===""))return null;return u.tot(zeroFill(u,o))}
 const creditOk=()=>{const c=OPV("credit");return c!=null&&c>CREDIT_MIN};
 // Cột đơn giá có số thì % share bắt buộc nhập (mặc định 100% chỉ dùng để tính, không đủ để hoàn tất form)
 const priceKeyOf=u=>{if(u.req)return null;const c={};u.f.forEach(([k])=>c[OP_SLOT[k]]=k);return c.p||c.t||null};
