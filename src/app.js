@@ -666,7 +666,7 @@ async function exportExcel(btn){
     gPart("3.","4.").forEach(x=>{if(x.g)SC.push(xrow([x.g],SUB));else if(x.n)SC.push([x.n,...x.c.map(n0)])});
     X.utils.book_append_sheet(wb,mkSheet(X,SC,[62,14,18,14]),"Chi phí");
     // Khấu hao (VND sau share)
-    const DEP=["depTruck","depFork","depTools"],dv=k=>{const q=isBlank(k+"_q")?null:val(k+"_q"),v=isBlank(k+"_v")?null:val(k+"_v"),sh=isBlank(k+"_s")?100:val(k+"_s");return [opName(k),q,v,sh,v==null?null:(q==null?1:q)*v*sh/100]},
+    const DEP=["depTruck","depFork","depTools"],dv=k=>{const q=isBlank(k+"_q")?null:val(k+"_q"),v=isBlank(k+"_v")?null:val(k+"_v"),sh=isBlank(k+"_s")?100:val(k+"_s");return [opName(k),q,v,sh,v==null?null:v*sh/100]},
       SD=[xrow([`Khấu hao · ${n.code} · ${mLbl(m)}`],{font:{bold:true,sz:14,color:{rgb:"0B4F2A"}}}),[],xrow(["Hạng mục","Qty","VND","% share","Sau share (VND)"],HEAD),...DEP.map(dv)];
     SD.push(xrow(["Tổng khấu hao",null,null,null,DEP.reduce((a,k)=>a+(dv(k)[4]||0),0)],BOLD));
     X.utils.book_append_sheet(wb,mkSheet(X,SD,[46,10,18,10,18]),"Khấu hao");
@@ -937,12 +937,14 @@ function applyDepRefs(reset){const n=cur(),m=n.months[mon()];
   const d=depReport(n.id,mon()),r=n.months[addM(mon(),-1)],useFa=d.n>0;
   if(!m.open){ // tháng đã chốt từ T9: ghi đè số EDE bằng số theo sổ TSCĐ (khoá, không sửa)
     if(!(useFa&&mon()>=DEP_FA_FROM))return;
-    const amt={depTruck:d.g.truck.amt,depFork:d.g.fork.amt,depTools:d.g.tools.amt};
-    ["depTruck","depFork","depTools"].forEach(k=>{const v=amt[k];$("#"+k+"_q").value=v?"1":"0";$("#"+k+"_v").value=v?fmt(v):"";$("#"+k+"_s").value=v?"100":"0"});
+    const amt={depTruck:d.g.truck.amt,depFork:d.g.fork.amt,depTools:d.g.tools.amt},cnt={depTruck:d.g.truck.cnt,depFork:d.g.fork.cnt,depTools:d.g.tools.cnt};
+    ["depTruck","depFork","depTools"].forEach(k=>{const v=amt[k];$("#"+k+"_q").value=v?String(cnt[k]):"0";$("#"+k+"_v").value=v?fmt(v):"";$("#"+k+"_s").value=v?"100":"0"});
     const ef=$("#fixed");ef.value=fmt(d.value);delete ef.dataset.fx;delete ef.dataset.fxt;return;
   }
   const dv={depTruck:useFa?d.g.truck.amt:(r?r.depTruck||0:0),depFork:useFa?d.g.fork.amt:(r?r.depFork||0:0),depTools:useFa?d.g.tools.amt:(r?r.depTools||0:0)};
-  ["depTruck","depFork","depTools"].forEach(k=>{const v=dv[k];[["_q",v?1:0],["_v",v],["_s",v?100:0]].forEach(([x,rv])=>{const el=$("#"+k+x);if(reset)el.value="";el.dataset.ref=String(rv);el.placeholder=fmt(rv)})});
+  // Qty = số thiết bị còn khấu hao trong sổ TSCĐ (không có sổ thì mặc định 1)
+  const cnt=useFa?{depTruck:d.g.truck.cnt,depFork:d.g.fork.cnt,depTools:d.g.tools.cnt}:{depTruck:1,depFork:1,depTools:1};
+  ["depTruck","depFork","depTools"].forEach(k=>{const v=dv[k];[["_q",v?cnt[k]:0],["_v",v],["_s",v?100:0]].forEach(([x,rv])=>{const el=$("#"+k+x);if(reset)el.value="";el.dataset.ref=String(rv);el.placeholder=fmt(rv)})});
   const fx=useFa?d.value:(r?(r.fixed||0)-(r.depTruck||0)-(r.depFork||0)-(r.depTools||0):0);
   const ef=$("#fixed");if(reset)ef.value="";ef.dataset.ref=String(fx);ef.placeholder=fmt(fx)}
 // Quản trị sổ TSCĐ: trạng thái, thêm/xoá dòng, lưu lên hệ thống
