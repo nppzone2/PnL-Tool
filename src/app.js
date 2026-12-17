@@ -742,7 +742,7 @@ function renderOps(){const n=cur(),m=mon(),r=refM(),o=S.ops[okey()]||{},V=r?r.vo
     const totIsInput=!!cell.t&&u.req;
     const slot=c=>cell[c]?inp(cell[c]):(c==="p"&&cell.t&&!u.req?inp(cell.t):"");
     return `<tr class="${bad?"badrow":""}"><td class="l"><b>${u.t}</b>${u.req?'<span class="req" title="Bắt buộc nhập">*</span>':""}${u.refNote?`<small>${u.refNote}</small>`:""}</td>
-      ${["q","p","a","b"].map(c=>`<td>${slot(c)}${c==="p"&&u.priceNote&&slot(c)?`<br><small class="muted">${u.priceNote}</small>`:""}</td>`).join("")}
+      ${["q","p","a","b"].map(c=>`<td>${slot(c)}${c==="q"&&rv!=null?`<br><small class="muted">${mLbl(addM(m,-1))} đã chốt: ${fmt(rv)}</small>`:""}${c==="p"&&u.priceNote&&slot(c)?`<br><small class="muted">${u.priceNote}</small>`:""}</td>`).join("")}
       <td>${u.req?'<span class="muted">–</span>':inp(u.id+"_sh",shareMissing(u))}</td>
       <td>${totIsInput?inp(cell.t,bad):`<b>${t!=null?fmt(t):'<span class="muted">chưa đủ</span>'}</b>`}${t!=null&&!u.req&&SV?`<small class="muted">${fmt(t/SV)} đ/thùng</small>`:""}</td>
       <td>${rv!=null?fmt(rv):"–"}${rv&&!u.req&&V?`<small class="muted">${fmt(rv/V)} đ/thùng</small>`:""}</td>
