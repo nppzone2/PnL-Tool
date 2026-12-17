@@ -38,7 +38,7 @@ if(PNL_SRC)for(const id in PNL_SRC.data){const x=PNL_SRC.data[id];let n=NPP.find
   // Tháng mở (chưa chốt) chỉ giữ một tháng ngay sau tháng chốt cuối cùng
   const ks=Object.keys(n.months).filter(k=>!n.months[k].open).sort(),last=ks[ks.length-1];
   if(last)for(const k of Object.keys(n.months))if(n.months[k].open&&k<=last)delete n.months[k]}
-const S={fuelAdj:LS.get("fuelAdj",{}),fuelGas:LS.get("fuelGas",{}),tmsSum:(BUN.tms&&BUN.tms.sums)||{},fuel:LS.get("fuel",{}),fuelW:LS.get("fuelW",50),soSum:LS.get("soSum",{}),so:LS.get("so",null)||SO_DEFAULT,gis:pickSrc("gis")||{file:null,prices:{}},soseg:pickSrc("soseg"),sibuy:pickSrc("sibuy"),chan:LS.get("chan",null)||{...DEFAULT_CHAN},prices:LS.get("prices",{})};
+const S={fuelAdj:LS.get("fuelAdj",{}),fuelGas:LS.get("fuelGas",{}),depShare:LS.get("depShare",{}),tmsSum:(BUN.tms&&BUN.tms.sums)||{},fuel:LS.get("fuel",{}),fuelW:LS.get("fuelW",50),soSum:LS.get("soSum",{}),so:LS.get("so",null)||SO_DEFAULT,gis:pickSrc("gis")||{file:null,prices:{}},soseg:pickSrc("soseg"),sibuy:pickSrc("sibuy"),chan:LS.get("chan",null)||{...DEFAULT_CHAN},prices:LS.get("prices",{})};
 
 // ---- benchmarks (closed months only)
 const gsum=(m,g)=>GRPKEYS[g].reduce((a,k)=>a+(m[k]||0),0);
@@ -782,6 +782,7 @@ function applyOps(){const open=isOpen();
   ENG_KEYS.forEach(k=>["_q","_v","_s"].forEach(x=>{const el=$("#"+k+x);if(el)el.readOnly=true}));["mkWs_v","mkRt_v","mkOt_v","mkWs_p","mkRt_p","mkOt_p"].forEach(id=>$("#"+id).readOnly=true);
   // Khấu hao và chi phí vốn: tháng mở vẫn cho nhập tay, tháng đã chốt khóa theo GIS input
   ["depTruck","depFork","depTools","capInt","capBad","capOt"].forEach(k=>["_q","_v","_s","_p"].forEach(x=>{const el=$("#"+k+x);if(el)el.readOnly=!open}));
+  ["depTruck","depFork","depTools"].forEach(k=>{const el=$("#"+k+"_s");if(el)el.readOnly=true});
   ["credit"].forEach(id=>$("#"+id).readOnly=open);
   if(!open)return;const o=S.ops[okey()]||{};
   const put=(k,q,v,sh=100)=>{set(k+"_q",q??"");set(k+"_v",v??"");set(k+"_s",v!=null?sh:"")};
@@ -908,6 +909,8 @@ function refreshAll(){renderPrice();renderChan();renderSrc();renderDep();refresh
 const DEP_LIFE=60; // mặc định 5 năm theo sổ TSCĐ của HVN; hợp đồng thuê tài chính nhập số tháng riêng
 const DEP_GROUPS=[["truck","06.1.a Depreciation truck/3 wheels","Phương tiện vận tải & xe 3 bánh"],["fork","06.1.b Depreciation Forklift","Xe nâng"],["tools","06.1.c Depreciation/Tools","Thiết bị văn phòng"]];
 const depGroup=c=>/nâng/i.test(c)?"fork":/bánh|phương tiện/i.test(c)?"truck":"tools";
+// % share khấu hao theo NPP và tháng, nhập ở tab Khấu hao (mặc định 100)
+const depShareOf=(k,m)=>{const v=((S.depShare||{})[cur().id+"|"+m]||{})[k];return v==null?100:v};
 const FA_SEED=(typeof FA_DATA!=="undefined"?FA_DATA:[]).map((x,i)=>({k:"b"+i,d:String(x.d),n:x.n,c:x.c,v:x.v,s:x.s,l:+x.l||DEP_LIFE}));
 let FA=[],FA_SAVED=false,FA_DIRTY=false,FA_ERR="";
 // Sổ đang dùng: sổ nạp sẵn trong bản build, hoặc sổ đã lưu trên hệ thống
@@ -940,13 +943,15 @@ function applyDepRefs(reset){const n=cur(),m=n.months[mon()];
   if(!m.open){ // tháng đã chốt từ T9: ghi đè số EDE bằng số theo sổ TSCĐ (khoá, không sửa)
     if(!(useFa&&mon()>=DEP_FA_FROM))return;
     const amt={depTruck:d.g.truck.amt,depFork:d.g.fork.amt,depTools:d.g.tools.amt},cnt={depTruck:d.g.truck.cnt,depFork:d.g.fork.cnt,depTools:d.g.tools.cnt};
-    ["depTruck","depFork","depTools"].forEach(k=>{const v=amt[k];$("#"+k+"_q").value=v?String(cnt[k]):"0";$("#"+k+"_v").value=v?fmt(v):"";$("#"+k+"_s").value=v?"100":"0"});
+    ["depTruck","depFork","depTools"].forEach(k=>{const v=amt[k];$("#"+k+"_q").value=v?String(cnt[k]):"0";$("#"+k+"_v").value=v?fmt(v):"";$("#"+k+"_s").value=v?String(depShareOf(k,mon())):"0"});
     const ef=$("#fixed");ef.value=fmt(d.value);delete ef.dataset.fx;delete ef.dataset.fxt;return;
   }
   const dv={depTruck:useFa?d.g.truck.amt:(r?r.depTruck||0:0),depFork:useFa?d.g.fork.amt:(r?r.depFork||0:0),depTools:useFa?d.g.tools.amt:(r?r.depTools||0:0)};
   // Qty = số thiết bị còn khấu hao trong sổ TSCĐ (không có sổ thì mặc định 1)
   const cnt=useFa?{depTruck:d.g.truck.cnt,depFork:d.g.fork.cnt,depTools:d.g.tools.cnt}:{depTruck:1,depFork:1,depTools:1};
   ["depTruck","depFork","depTools"].forEach(k=>{const v=dv[k];[["_q",v?cnt[k]:0],["_v",v],["_s",v?100:0]].forEach(([x,rv])=>{const el=$("#"+k+x);if(reset)el.value="";el.dataset.ref=String(rv);el.placeholder=fmt(rv)})});
+  // % share khấu hao lấy từ tab Khấu hao (theo tháng), GIS chỉ tham chiếu
+  ["depTruck","depFork","depTools"].forEach(k=>{$("#"+k+"_s").value=dv[k]?String(depShareOf(k,mon())):""});
   const fx=useFa?d.value:(r?(r.fixed||0)-(r.depTruck||0)-(r.depFork||0)-(r.depTools||0):0);
   const ef=$("#fixed");if(reset)ef.value="";ef.dataset.ref=String(fx);ef.placeholder=fmt(fx)}
 // Quản trị sổ TSCĐ: trạng thái, thêm/xoá dòng, lưu lên hệ thống
@@ -971,6 +976,8 @@ function renderDep(){const out=$("#depOut");if(!out)return;const n=cur(),m=mon()
   const d=depReport(n.id,m);
   $("#depTitle").textContent=`Tháng tính KH: ${mLbl(m)} · ${n.code} · DisID ${n.id}`;
   if(!d.n){out.innerHTML=`<p class="lead">${IS_ADMIN?`Chưa có tài sản nào của ${n.code}. Thêm bằng form phía trên.`:"Chưa có sổ TSCĐ cho NPP của bạn. Vui lòng liên hệ Admin."}</p>`;return}
+  const shRows=DEP_GROUPS.map(([k,t])=>{const sh=depShareOf(k,m),amt=d.g[k].amt;return `<tr><td class="l">${t}</td><td>${d.g[k].cnt}</td><td>${fmt(amt)}</td><td><input class="v" style="width:90px" inputmode="decimal" data-dsh="${k}" value="${sh}"${IS_ADMIN?"":" disabled"}></td><td><b>${fmt(amt*sh/100)}</b></td></tr>`}).join("");
+  const shTable=`<div class="scroll"><table class="dt"><thead><tr><th class="l">Nhóm khấu hao</th><th>Qty</th><th>VND / tháng</th><th>% share</th><th>Sau share (VND)</th></tr></thead><tbody>${shRows}</tbody></table></div>`;
   const cards=DEP_GROUPS.map(([k,t,s])=>`<div class="stat"><div class="k">${t}</div><div class="v">${fmt(d.g[k].amt)} đ</div><div class="s">${s} · ${d.g[k].cnt} tài sản</div></div>`).join("");
   const act=d.rows.filter(r=>r.status==="active");const longest=act.reduce((a,r)=>(!a||r.rem>a.rem)?r:a,null);
   const intro=`${n.code} đang có <b>${d.active}</b> tài sản khấu hao, tổng <b>${fmt(d.amt)} đ/tháng</b> tính đến ${mLbl(m)}.`;
@@ -978,6 +985,7 @@ function renderDep(){const out=$("#depOut");if(!out)return;const n=cur(),m=mon()
   const trs=d.rows.map((r,i)=>`<tr${r.status!=="active"?' class="dimrow"':""}><td>${i+1}</td><td class="l">${esc(r.name)}</td><td class="l">${esc(r.cat)}</td><td>${fmt(r.cost)}</td><td>${depDate(r)}</td><td>${r.life}</td>
     <td>${r.monthly?fmt(r.monthly):'<span class="muted">–</span>'}</td><td>${r.status==="active"?r.rem:r.status==="done"?"Hết KH":"Chưa KH"}</td><td>${r.value?fmt(r.value):'<span class="muted">–</span>'}</td>${IS_ADMIN?`<td><button type="button" class="linkdel" data-fa-del="${r.k}">Xoá</button></td>`:""}</tr>`).join("");
   out.innerHTML=`<p class="lead">${intro}</p><div class="stats dep-stats">${cards}<div class="stat"><div class="k">Tổng KH / tháng</div><div class="v">${fmt(d.amt)} đ</div><div class="s">${d.active} tài sản đang khấu hao</div></div><div class="stat"><div class="k">Giá trị còn lại</div><div class="v">${fmt(d.value)} đ</div><div class="s">KH/tháng × số tháng còn lại</div></div></div>
+  ${shTable}
   <div class="scroll"><table class="dt dep"><thead><tr><th>STT</th><th class="l">Tên TSCĐ</th><th class="l">Loại TSCĐ</th><th>Nguyên giá</th><th>Ngày bắt đầu sử dụng</th><th>Số tháng KH</th><th>Số tiền KH/tháng</th><th>Số tháng còn lại</th><th>Số tiền còn lại</th>${IS_ADMIN?"<th></th>":""}</tr></thead>
   <tbody>${trs}</tbody><tfoot><tr><td class="l" colspan="6">Tổng</td><td>${fmt(d.amt)}</td><td></td><td>${fmt(d.value)}</td></tr></tfoot></table></div>
   <p class="conclusion-line">${concl}</p>`;
@@ -1192,3 +1200,5 @@ document.addEventListener("change",e=>{const sel=e.target;if(!(sel instanceof HT
   const inp=sel.dataset.pick==="do"?document.querySelector('input[data-fuel="truck"][data-m="'+sel.dataset.m+'"]'):document.querySelector('input[data-fin="bike"]');
   if(inp){inp.value=sel.value;inp.dispatchEvent(new Event("change",{bubbles:true}))}
   sel.value="";});
+// % share khấu hao nhập ở tab Khấu hao: lưu theo NPP và tháng, GIS tự cập nhật
+document.addEventListener("change",e=>{const el=e.target;if(!(el instanceof HTMLInputElement)||!el.dataset.dsh)return;const k=el.dataset.dsh,key=cur().id+"|"+mon();S.depShare=S.depShare||{};S.depShare[key]=S.depShare[key]||{};const v=parse(el.value);if(v>=0&&v<=100)S.depShare[key][k]=v;else delete S.depShare[key][k];LS.set("depShare",S.depShare);renderDep();applyDepRefs(false);refreshDerived()});
