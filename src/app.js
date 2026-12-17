@@ -807,8 +807,8 @@ function renderVerify(){const n=cur(),m=mon(),o=S.ops[okey()]||{},r=refM();
   // Ghi chú dưới mỗi Final: chi phí tháng trước theo P&L EDE (trước và sau share)
   const doMaxOpts=DO_MAX[m]?`<option value="${fmt(DO_MAX[m])}">DO cao nhất ${mLbl(m)}</option>`:"";
   const gs=GAS_MAX[m]||{},gasMaxOpts=(gs.e5?`<option value="${fmt(gs.e5)}">E5 RON 92 cao nhất ${mLbl(m)}</option>`:"")+(gs.e10?`<option value="${fmt(gs.e10)}">E10 RON 95-III cao nhất ${mLbl(m)}</option>`:"");
-  // Giá DO và xăng cao nhất của tháng làm P&L gom một chỗ, dưới bảng xăng dầu (nguồn Bộ Công Thương)
-  const maxBar=(DO_MAX[m]||gasMaxOpts)?`<div class="maxbar"><span class="muted">Giá cao nhất ${mLbl(m)} (Bộ Công Thương):</span>${DO_MAX[m]?`<select class="pick" data-pick="do" data-m="${m}"><option value="">Chọn giá DO…</option>${doMaxOpts}</select>`:""}${gasMaxOpts?`<select class="pick" data-pick="bike"><option value="">Chọn giá xăng…</option>${gasMaxOpts}</select>`:""}</div>`:"";
+  // Giá DO cao nhất của tháng làm P&L (nguồn Bộ Công Thương), chọn để điền vào ô Giá DO của bảng xăng dầu
+  const maxBar=DO_MAX[m]?`<div class="maxbar"><span class="muted">Giá DO cao nhất ${mLbl(m)} (Bộ Công Thương):</span><select class="pick" data-pick="do" data-m="${m}"><option value="">Chọn giá DO…</option>${doMaxOpts}</select></div>`:"";
   const pmE=k=>{const pk=addM(m,-1),g=(gisCostsFor(n.id,pk)||{})[k];if(!g||!g.v)return `${mLbl(pk)} theo P&amp;L EDE: chưa có số`;const sh=g.s??100;return `${mLbl(pk)} theo P&amp;L EDE: trước share ${fmt(g.v)} · sau share ${fmt(g.v*sh/100)}`};
   const rows=ms.map(k=>{const t=((tmsSum(k)||{})[n.id])||null,l=t?truckLitres(t):{L:null,km:null},po=fuel("truck",k),lb=k===m&&po==null?fuelLatestBefore("truck",m):null,p=po!=null?po:(lb?lb.p:null),prov=lb?lb.k:null,adj=fuelAdjOf(k),L2=t?l.L*(1+adj/100):null,c=(t&&p)?L2*p:null,mm=n.months[k],gp=(gisCostsFor(n.id,k)||{}).petro||{};
     const shv=k===m?(S.ops[okey()]||{}).petro_sh:gp.s;
