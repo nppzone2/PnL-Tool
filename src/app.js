@@ -914,7 +914,8 @@ const DEP_LIFE=60; // mặc định 5 năm theo sổ TSCĐ của HVN; hợp đ�
 const DEP_GROUPS=[["truck","06.1.a Depreciation truck/3 wheels","Phương tiện vận tải & xe 3 bánh"],["fork","06.1.b Depreciation Forklift","Xe nâng"],["tools","06.1.c Depreciation/Tools","Thiết bị văn phòng"]];
 const depGroup=c=>/nâng/i.test(c)?"fork":/bánh|phương tiện/i.test(c)?"truck":"tools";
 // % share khấu hao theo NPP và tháng, nhập ở tab Khấu hao (mặc định 100)
-const depShareOf=(k,m)=>{const v=((S.depShare||{})[cur().id+"|"+m]||{})[k];return v==null?100:v};
+// Khóa lưu là nhóm (truck/fork/tools); GIS dùng tên dòng (depTruck/depFork/depTools), quy đổi về nhóm
+const depShareOf=(k,m)=>{const g=k.replace(/^dep/,"").toLowerCase();const v=((S.depShare||{})[cur().id+"|"+m]||{})[g];return v==null?100:v};
 const FA_SEED=(typeof FA_DATA!=="undefined"?FA_DATA:[]).map((x,i)=>({k:"b"+i,d:String(x.d),n:x.n,c:x.c,v:x.v,s:x.s,l:+x.l||DEP_LIFE}));
 let FA=[],FA_SAVED=false,FA_DIRTY=false,FA_ERR="";
 // Sổ đang dùng: sổ nạp sẵn trong bản build, hoặc sổ đã lưu trên hệ thống
