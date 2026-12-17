@@ -736,13 +736,13 @@ function renderOps(){const n=cur(),m=mon(),r=refM(),o=S.ops[okey()]||{},V=r?r.vo
   const closedNote=isOpen()?"":`<p class="lead">${mLbl(m)} đã chốt trên PnL Detail. Số nhập ở đây chỉ để đối chiếu, không thay đổi P&amp;L.</p>`;
   const inp=(k,bad)=>`<input class="v${bad?" lowp":""}" inputmode="decimal" data-op="${k}" value="${o[k]!=null&&o[k]!==""?fmt(o[k]):""}" placeholder="${OP_PH[k]||"VND"}">`;
   $("#opsOut").innerHTML=`${closedNote}<div class="scroll"><table class="dt ops"><thead><tr><th class="l">Hạng mục</th><th>Số lượng</th><th>Đơn giá / Lương căn bản</th><th>Phụ cấp</th><th>Thưởng</th><th>%Share</th><th>Tổng tiền ${mLbl(m)}</th><th>Tham chiếu M-2</th><th>Chênh lệch</th></tr></thead><tbody>
-  ${OPS_UI.map(u=>{const t=opsTotal(u),rv=r?u.ref(r):null,bad=u.req&&!creditOk(),cell={};
+  ${OPS_UI.map(u=>{const t=opsTotal(u),rv=r?u.ref(r):null,bad=u.req&&!creditOk(),cell={},gq=(gisCostsFor(n.id,addM(m,-1))||{})[u.id]||{};
     // So sánh tài xế với PnL Detail gồm cả phụ xế (vẫn nhập tách hai dòng)
     const tc=u.id==="drv"?(t!=null?t+(opsTotal(OPS_UI.find(x=>x.id==="asst"))||0):null):t,d=tc!=null&&rv?tc-rv:null;u.f.forEach(([k])=>cell[OP_SLOT[k]]=k);
     const totIsInput=!!cell.t&&u.req;
     const slot=c=>cell[c]?inp(cell[c]):(c==="p"&&cell.t&&!u.req?inp(cell.t):"");
     return `<tr class="${bad?"badrow":""}"><td class="l"><b>${u.t}</b>${u.req?'<span class="req" title="Bắt buộc nhập">*</span>':""}${u.refNote?`<small>${u.refNote}</small>`:""}</td>
-      ${["q","p","a","b"].map(c=>`<td>${slot(c)}${c==="q"&&rv!=null?`<br><small class="muted">${mLbl(addM(m,-1))} đã chốt: ${fmt(rv)}</small>`:""}${c==="p"&&u.priceNote&&slot(c)?`<br><small class="muted">${u.priceNote}</small>`:""}</td>`).join("")}
+      ${["q","p","a","b"].map(c=>`<td>${slot(c)}${c==="q"&&gq.q!=null?`<br><small class="muted">${mLbl(addM(m,-1))}: ${fmt(gq.q)}</small>`:""}${c==="p"&&u.priceNote&&slot(c)?`<br><small class="muted">${u.priceNote}</small>`:""}</td>`).join("")}
       <td>${u.req?'<span class="muted">–</span>':inp(u.id+"_sh",shareMissing(u))}</td>
       <td>${totIsInput?inp(cell.t,bad):`<b>${t!=null?fmt(t):'<span class="muted">chưa đủ</span>'}</b>`}${t!=null&&!u.req&&SV?`<small class="muted">${fmt(t/SV)} đ/thùng</small>`:""}</td>
       <td>${rv!=null?fmt(rv):"–"}${rv&&!u.req&&V?`<small class="muted">${fmt(rv/V)} đ/thùng</small>`:""}</td>
