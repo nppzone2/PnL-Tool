@@ -811,7 +811,9 @@ function renderVerify(){const n=cur(),m=mon(),o=S.ops[okey()]||{},r=refM();
   const gs=GAS_MAX[m]||{},gasMaxOpts=(gs.e5?`<option value="${fmt(gs.e5)}">E5 RON 92 cao nhất ${mLbl(m)}</option>`:"")+(gs.e10?`<option value="${fmt(gs.e10)}">E10 RON 95-III cao nhất ${mLbl(m)}</option>`:"");
   // Giá DO và xăng cao nhất của tháng làm P&L gom một chỗ (nguồn Bộ Công Thương): DO điền vào ô Giá DO, xăng cho NPP dùng xăng điền vào ô Final xăng xe máy
   const vt=fuelTypeOf();
-  const maxBar=(DO_MAX[m]||gasMaxOpts)?`<div class="maxbar"><span class="muted">Giá cao nhất ${mLbl(m)} (Bộ Công Thương):</span>${DO_MAX[m]?`<select class="pick" data-pick="do" data-m="${m}"><option value="">Chọn giá DO…</option>${doMaxOpts}</select>`:""}${gasMaxOpts?`<select class="pick" data-pick="gas" data-m="${m}"><option value="">Chọn giá xăng…</option>${gasMaxOpts}</select>`:""}<span class="muted">NPP dùng:</span><select data-fgas="1"><option value="truck"${vt==="truck"?" selected":""}>DO</option><option value="gas"${vt==="gas"?" selected":""}>Xăng</option></select></div>`:"";
+  // Một ô chọn gom cả giá DO và xăng cao nhất; mục đang khớp giá đã nhập thì hiện sẵn
+  const maxOpts=[["do",DO_MAX[m],"DO cao nhất"],["gas",gs.e5,"E5 RON 92 cao nhất"],["gas",gs.e10,"E10 RON 95-III cao nhất"]].filter(o=>o[1]).map(([t,v,l])=>`<option value="${t}|${v}"${(t==="do"?fuel("truck",m):fuel("gas",m))===v?" selected":""}>${l} ${mLbl(m)}: ${fmt(v)} đ</option>`).join("");
+  const maxBar=maxOpts?`<div class="maxbar"><span class="muted">Giá cao nhất ${mLbl(m)} (Bộ Công Thương):</span><select class="pick" data-pick="max" data-m="${m}"><option value="">Chọn giá…</option>${maxOpts}</select><span class="muted">NPP dùng:</span><select data-fgas="1"><option value="truck"${vt==="truck"?" selected":""}>DO</option><option value="gas"${vt==="gas"?" selected":""}>Xăng</option></select></div>`:"";
   const pmE=k=>{const pk=addM(m,-1),g=(gisCostsFor(n.id,pk)||{})[k];if(!g||!g.v)return `${mLbl(pk)} theo P&amp;L EDE: chưa có số`;const sh=g.s??100;return `${mLbl(pk)} theo P&amp;L EDE: trước share ${fmt(g.v)} · sau share ${fmt(g.v*sh/100)}`};
   const rows=ms.map(k=>{const t=((tmsSum(k)||{})[n.id])||null,l=t?truckLitres(t):{L:null,km:null},po=fuel(vt,k),lb=k===m&&po==null?fuelLatestBefore(vt,m):null,p=po!=null?po:(lb?lb.p:null),prov=lb?lb.k:null,adj=fuelAdjOf(k),L2=t?l.L*(1+adj/100):null,c=(t&&p)?L2*p:null,mm=n.months[k],gp=(gisCostsFor(n.id,k)||{}).petro||{};
     const shv=k===m?(S.ops[okey()]||{}).petro_sh:gp.s;
@@ -1180,6 +1182,7 @@ document.querySelectorAll(".tabs button").forEach(b=>{if(!tabOk(b.dataset.tab)){
 goTab("pl");
 // Chọn giá tối đa từ danh sách: điền vào ô tương ứng và tính lại
 document.addEventListener("change",e=>{const sel=e.target;if(!(sel instanceof HTMLSelectElement)||!sel.classList.contains("pick")||!sel.value)return;
+  if(sel.dataset.pick==="max"){const [t,v]=sel.value.split("|"),val=+v;S.fuel=S.fuel||{};const fk=fuelKey(t==="do"?"truck":"gas");S.fuel[fk]=S.fuel[fk]||{};S.fuel[fk][sel.dataset.m]=val;LS.set("fuel",S.fuel);renderVerify();refreshDerived();saveVerify();return}
   if(sel.dataset.pick==="gas"){const v=parse(sel.value);S.fuel=S.fuel||{};const fk=fuelKey("gas");S.fuel[fk]=S.fuel[fk]||{};if(v)S.fuel[fk][sel.dataset.m]=v;LS.set("fuel",S.fuel);sel.value="";renderVerify();refreshDerived();saveVerify();return}
   const inp=sel.dataset.pick==="do"?document.querySelector('input[data-fuel="truck"][data-m="'+sel.dataset.m+'"]'):document.querySelector('input[data-fin="bike"]');
   if(inp){inp.value=sel.value;inp.dispatchEvent(new Event("change",{bubbles:true}))}
