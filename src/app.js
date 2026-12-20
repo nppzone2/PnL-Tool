@@ -931,8 +931,8 @@ function depRow(a,m){const [y,mo]=m.split("-").map(Number);const start=depIdx(a.
   const L=a.life,monthly=Math.round(a.cost/L/1e5)*1e5;
   if(el<1)return {...a,monthly:0,rem:L,value:a.cost,status:"notstarted"};
   const rem=Math.max(0,L-el);
-  // Giá trị còn lại = nguyên giá − lũy kế khấu hao = nguyên giá × số tháng còn lại / số tháng KH (không làm tròn)
-  return rem>0?{...a,monthly,rem,value:a.cost*rem/L,status:"active"}:{...a,monthly:0,rem:0,value:0,status:"done"}}
+  // Giá trị còn lại = nguyên giá − lũy kế khấu hao = nguyên giá × số tháng còn lại / số tháng KH, làm tròn đến 10.000 đ
+  return rem>0?{...a,monthly,rem,value:Math.round(a.cost*rem/L/1e4)*1e4,status:"active"}:{...a,monthly:0,rem:0,value:0,status:"done"}}
 function depReport(id,m){const rows=FA.filter(a=>a.id===String(id)).map(a=>depRow(a,m));const g={};
   DEP_GROUPS.forEach(([k])=>g[k]={amt:0,cnt:0});
   rows.forEach(r=>{if(r.status==="active"){g[r.group].amt+=r.monthly;g[r.group].cnt++}});
