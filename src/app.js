@@ -827,6 +827,9 @@ function renderVerify(){const n=cur(),m=mon(),o=S.ops[okey()]||{},r=refM();
     const sh=shv==null||shv===""||!isFinite(shv)?null:+shv,cs=c!=null&&sh!=null?c*sh/100:null;
     const act=k===m?npp:(mm&&!mm.open?mm.petro:null),pre=k===m?nppRaw:(mm&&!mm.open&&gp.v!=null?gp.v:null);return {k,t,l,po,p,prov,adj,L2,c,sh,cs,act,pre}});
   const cur9=rows.find(x=>x.k===m),fp=FIN("petro"),outs=hist(n,m).every(k=>!(n.months[k].petro>0))&&hist(n,m).some(k=>n.months[k].trOther>0);
+  // Dòng tỷ lệ: tháng làm P&L so với tháng trước = lít TMS × giá nhiên liệu; ước NPP trước share = NPP tháng trước × tỷ lệ
+  const prevR=rows.find(x=>x.k===addM(m,-1))||null,rL=cur9&&prevR&&cur9.L2&&prevR.L2?cur9.L2/prevR.L2:null,rP=cur9&&prevR&&cur9.p&&prevR.p?cur9.p/prevR.p:null,est=rL!=null&&rP!=null&&prevR.pre!=null?prevR.pre*rL*rP:null;
+  const ratioRow=rL!=null&&rP!=null?`<tr class="sumrow"><td class="l"><b>Tỷ lệ ${mLbl(m)} / ${mLbl(addM(m,-1))}</b><br><small class="muted">lít TMS × giá nhiên liệu</small></td><td>–</td><td data-label="Số lít TMS"><b>${fmt(rL*100,1)}%</b></td><td>–</td><td data-label="Giá nhiên liệu"><b>${fmt(rP*100,1)}%</b></td><td>–</td><td>–</td><td data-label="Chi phí NPP sau share"><small class="muted">ước từ ${mLbl(addM(m,-1))} trước share</small><br>${est!=null?`<b>${fmt(est)}</b>`:"–"}</td><td data-label="Chênh lệch">${est!=null&&cur9.pre!=null?`<b>${cur9.pre-est>0?"+":""}${fmt(cur9.pre-est)}</b><br><small>${fmt((cur9.pre-est)/est*100,1)}% so với NPP trước share</small>`:"–"}</td></tr>`:"";
   $("#vFuel").innerHTML=`${outs?`<p class="hint"><b style="color:var(--amber)">${n.code} thuê ngoài vận chuyển</b>, chi phí xăng dầu nằm trong mục Thuê xe ngoài. Số tính từ TMS chỉ để tham khảo.</p>`:""}
   <div class="scroll"><table class="dt fuel"><thead><tr><th class="l">Tháng</th><th>Chuyến / Km</th><th>Số lít TMS</th><th>Điều chỉnh %</th><th>Giá nhiên liệu (đ/lít)</th><th>% share NPP</th><th>Chi phí TMS sau share</th><th>Chi phí NPP sau share</th><th>Chênh lệch</th></tr></thead><tbody>
   ${rows.map(x=>{const d=x.cs!=null&&x.act!=null?x.act-x.cs:null;return `<tr${x.k===m?' style="background:var(--green-soft)"':""}><td class="l"><b>${mLbl(x.k)}</b>${x.k===m?"<small>tháng làm P&amp;L</small>":""}</td><td data-label="Chuyến / Km">${x.t?fmt(x.t.trips)+" / "+fmt(x.l.km):'<span class="muted">chưa có TMS</span>'}</td>
@@ -837,6 +840,7 @@ function renderVerify(){const n=cur(),m=mon(),o=S.ops[okey()]||{},r=refM();
     <td data-label="Chi phí TMS sau share"><b>${x.cs!=null?fmt(x.cs):"–"}</b>${x.c!=null?`<br><small class="muted">${fmt(x.c)}</small>`:""}</td>
     <td data-label="Chi phí NPP sau share">${x.act!=null?`<b>${fmt(x.act)}</b>`:'<span class="muted">chưa nhập</span>'}${x.pre!=null?`<br><small class="muted">${fmt(x.pre)}</small>`:""}</td>
     <td data-label="Chênh lệch">${d!=null?`<span class="${Math.abs(d)/x.cs>.15?"d-dn":""}"><b>${d>0?"+":""}${fmt(d)}</b><br><small>${d>0?"+":""}${fmt(d/x.cs*100,1)}%</small></span>`:"–"}</td></tr>`}).join("")}
+  ${ratioRow}
   </tbody></table></div>
   ${maxBar}
   ${(()=>{const line=x=>!x?"":x.c==null?`${mLbl(x.k)}: ${x.L2==null?"chưa có dữ liệu TMS":"chưa có giá xăng"}`:x.pre==null?`${mLbl(x.k)}: TMS trước share ${fmt(x.c)}, NPP chưa nhập`:`${mLbl(x.k)}: TMS trước share ${fmt(x.c)}, NPP trước share ${fmt(x.pre)}, chênh ${x.pre-x.c>0?"+":""}${fmt((x.pre-x.c)/x.c*100,1)}%${x.prov?` (giá tạm tính theo ${mLbl(x.prov)})`:""}`;
